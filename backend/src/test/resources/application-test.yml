@@ -1,0 +1,9 @@
+spring:
+  jpa:
+    show-sql: false
+
+app:
+  db-url: testcontainers
+  db-username: test
+  db-password: test
+  allowed-origins: http://localhost:8081

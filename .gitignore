@@ -1,0 +1,24 @@
+﻿node_modules/
+.expo/
+.expo-shared/
+dist/
+dist-*/
+web-build/
+android/.gradle/
+android/app/build/
+android/build/
+ios/build/
+backend/target/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+
+# Local prebuild/build outputs (managed)
+android/
+.vscode/
+.tmp/
+
