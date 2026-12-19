@@ -168,8 +168,8 @@ export function AutomationModuleScreen() {
   }, []);
 
   const handleRun = useCallback(
-    (workflow: AutomationRule) => {
-      const result = runAutomationWorkflow(workflow.id);
+    async (workflow: AutomationRule) => {
+      const result = await runAutomationWorkflow(workflow.id);
       setFeedback({
         workflowId: workflow.id,
         tone: result.ok ? 'success' : 'error',
@@ -450,9 +450,7 @@ export function AutomationModuleScreen() {
           >
             <ShieldCheck size={15} color={colors.primary} strokeWidth={2.1} />
             <Text style={[type.bodySmall, styles.localNoteText, { color: colors.mutedText }]}>
-              Runs are simulated locally against workspace state on this device. Every permitted
-              run writes an execution log, mutates the target module, and stores a transactional
-              Undo snapshot.
+              Runs are recorded on the backend for audit/history. No external action executor is configured, so no module side effects are applied.
             </Text>
           </View>
         </View>
@@ -1125,7 +1123,7 @@ function RuleCard({
       ) : null}
 
       <GlassPrimaryButton
-        label="Run Now"
+        label="Run (Record)"
         onPress={() => onRun(workflow)}
         icon={<Play size={15} color={colors.onPrimary} strokeWidth={2.2} />}
         fullWidth

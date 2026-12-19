@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -270,7 +270,7 @@ interface WorkspaceState {
   toggleAutomationWorkflow: (workflowId: string) => void;
   toggleAutomationPermission: (workflowId: string, permissionId: string) => void;
   createAutomationWorkflow: (input: AutomationWorkflowInput) => AutomationRule | null;
-  runAutomationWorkflow: (workflowId: string) => AutomationRunResult;
+  runAutomationWorkflow: (workflowId: string) => Promise<AutomationRunResult>;
   undoAutomationExecution: (recordId: string) => AutomationRunResult;
 }
 
@@ -300,7 +300,7 @@ function formatMoney(amount: number): string {
 
 function formatTransactionDetail(tx: Pick<FinanceTransaction, 'title' | 'type' | 'amount' | 'category'>): string {
   const sign = tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : '';
-  return `${tx.title} · ${sign}${formatMoney(tx.amount)} ${tx.category}`;
+  return `${tx.title} Â· ${sign}${formatMoney(tx.amount)} ${tx.category}`;
 }
 
 function formatApplicationStatus(status: ApplicationStatus): string {
@@ -470,7 +470,7 @@ function executeAutomationEffect(
     const goal = state.financeGoals.find((item) => item.name === 'Emergency Fund');
     const transaction: FinanceTransaction = {
       id: transactionId,
-      title: 'Allowance Split → Emergency Fund',
+      title: 'Allowance Split â†’ Emergency Fund',
       category: 'Savings',
       amount,
       type: 'savings',
@@ -550,7 +550,7 @@ function executeAutomationEffect(
     const sizeBytes = 128_000;
     const document: WorkspaceDocument = {
       id: documentId,
-      title: 'Rent Receipt — Auto-filed',
+      title: 'Rent Receipt â€” Auto-filed',
       category: 'PDF',
       folderId,
       fileName: 'rent-receipt-auto.pdf',
@@ -582,7 +582,7 @@ function executeAutomationEffect(
       completed: false,
     };
     return {
-      detail: `Created task “${task.title}”`,
+      detail: `Created task â€œ${task.title}â€`,
       changes: { productivityTasks: [task, ...state.productivityTasks] },
       actions: [{ kind: 'remove-task', id: taskId }],
     };
@@ -612,8 +612,8 @@ function executeAutomationEffect(
     id: reminderId,
     title: `${workflow.name} reminder`,
     meta: isBudgetAlert
-      ? 'Budget threshold alert · review category spending'
-      : 'SE-302 Architecture Diagram · 2h before deadline',
+      ? 'Budget threshold alert Â· review category spending'
+      : 'SE-302 Architecture Diagram Â· 2h before deadline',
   };
   return {
     detail: isBudgetAlert
@@ -697,7 +697,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             activityLog: appendActivity(state, {
               module: 'productivity',
               title: completed ? 'Task completed' : 'Task reopened',
-              detail: `${task.title} · ${task.dueLabel} ${task.time}`,
+              detail: `${task.title} Â· ${task.dueLabel} ${task.time}`,
               route: '/module/productivity',
               source: 'user',
               undo: { kind: 'task-completion', taskId, previous },
@@ -892,13 +892,13 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       addFinanceAccount: (input) => set((state) => {
         const name = input.name.trim(); if(!name) return {};
         const account: FinanceAccount = { id: nextId('acc'), name, kind: input.kind, balance: Number.isFinite(input.balance) ? Math.round(input.balance*100)/100 : 0 };
-        return { financeAccounts: [account, ...state.financeAccounts], activityLog: appendActivity(state,{ module:'finance', title:'Account added', detail:`${account.name} • ${formatCurrency(account.balance,{decimals:true})}`, route:'/module/finance', source:'user' }) };
+        return { financeAccounts: [account, ...state.financeAccounts], activityLog: appendActivity(state,{ module:'finance', title:'Account added', detail:`${account.name} â€¢ ${formatCurrency(account.balance,{decimals:true})}`, route:'/module/finance', source:'user' }) };
       }),
       updateFinanceAccount: (accountId, input) => set((state) => {
         const existing = state.financeAccounts.find((a)=>a.id===accountId); if(!existing) return {};
         const name = input.name.trim() || existing.name;
         const balance = Number.isFinite(input.balance) ? Math.round(input.balance*100)/100 : existing.balance;
-        return { financeAccounts: state.financeAccounts.map((a)=>a.id===accountId?{...a,name,kind:input.kind,balance}:a), activityLog: appendActivity(state,{ module:'finance', title:'Account updated', detail:`${name} • ${formatCurrency(balance,{decimals:true})}`, route:'/module/finance', source:'user' }) };
+        return { financeAccounts: state.financeAccounts.map((a)=>a.id===accountId?{...a,name,kind:input.kind,balance}:a), activityLog: appendActivity(state,{ module:'finance', title:'Account updated', detail:`${name} â€¢ ${formatCurrency(balance,{decimals:true})}`, route:'/module/finance', source:'user' }) };
       }),
       deleteFinanceAccount: (accountId) => {
         let result = { ok:false as boolean, message: undefined as string|undefined };
@@ -962,7 +962,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'finance',
             title: 'Transaction deleted',
-            detail: `${existing.title} · ${formatMoney(existing.amount)} removed`,
+            detail: `${existing.title} Â· ${formatMoney(existing.amount)} removed`,
             route: '/module/finance',
             source: 'user',
             undo: { kind: 'finance-transaction-delete', transaction: existing },
@@ -976,7 +976,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'finance',
             title: 'Budget created',
-            detail: `${nextBudget.category} · limit ${formatMoney(nextBudget.limit)}`,
+            detail: `${nextBudget.category} Â· limit ${formatMoney(nextBudget.limit)}`,
             route: '/module/finance',
             source: 'user',
           }),
@@ -1017,7 +1017,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'finance',
             title: 'Savings goal created',
-            detail: `${nextGoal.name} · target ${formatMoney(nextGoal.target)}`,
+            detail: `${nextGoal.name} Â· target ${formatMoney(nextGoal.target)}`,
             route: '/module/finance',
             source: 'user',
           }),
@@ -1059,7 +1059,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'productivity',
             title: 'Task created',
-            detail: `${task.title} · ${task.dueLabel} ${task.time}`,
+            detail: `${task.title} Â· ${task.dueLabel} ${task.time}`,
             route: '/module/productivity',
             source: 'user',
             undo: { kind: 'task-add', taskId: task.id },
@@ -1076,7 +1076,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'productivity',
             title: 'Task updated',
-            detail: `${nextTitle} · ${patch.dueLabel?.trim() || existing.dueLabel}`,
+            detail: `${nextTitle} Â· ${patch.dueLabel?.trim() || existing.dueLabel}`,
             route: '/module/productivity',
             source: 'user',
           }),
@@ -1147,28 +1147,28 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         const d = new Date(dateKey + 'T00:00:00'); d.setDate(d.getDate()-1);
         const yesterday = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const streak = prev?.lastDoneDate === yesterday ? prev.streak + 1 : 1;
-        return { productivityRoutineProgress: { ...state.productivityRoutineProgress, [routineId]: { lastDoneDate: dateKey, streak } }, activityLog: appendActivity(state, { module: 'productivity', title: 'Routine completed', detail: `${routine.title} • ${streak} day streak`, route: '/module/productivity', source: 'user' }) };
+        return { productivityRoutineProgress: { ...state.productivityRoutineProgress, [routineId]: { lastDoneDate: dateKey, streak } }, activityLog: appendActivity(state, { module: 'productivity', title: 'Routine completed', detail: `${routine.title} â€¢ ${streak} day streak`, route: '/module/productivity', source: 'user' }) };
       }),
       addStudyCourse: (input) => set((state) => {
         const code = input.code.trim().toUpperCase(); const title = input.title.trim(); if(!code||!title) return {};
         if(state.studyCourses.some((c)=>c.code.toUpperCase()===code)) return {};
         const course: CourseItem = { code, title, credits: Math.max(0, Number(input.credits)||0), grade: input.grade.trim().toUpperCase() || 'N/A', professor: input.professor.trim()||'TBA', schedule: input.schedule.trim()||'TBA', room: input.room.trim()||'TBA' };
-        return { studyCourses:[course,...state.studyCourses], activityLog: appendActivity(state,{ module:'study', title:'Course added', detail:`${course.code} • ${course.title}`, route:'/module/study', source:'user' }) };
+        return { studyCourses:[course,...state.studyCourses], activityLog: appendActivity(state,{ module:'study', title:'Course added', detail:`${course.code} â€¢ ${course.title}`, route:'/module/study', source:'user' }) };
       }),
       updateStudyCourse: (code, patch) => set((state) => {
         const existing = state.studyCourses.find((c) => c.code === code);
         if (!existing) return {};
         const next = state.studyCourses.map((c) => c.code === code ? { ...c, ...patch, code: c.code } : c);
-        return { studyCourses: next, activityLog: appendActivity(state, { module: 'study', title: 'Course updated', detail: `${code} • ${patch.grade ? `Grade ${patch.grade}` : 'Details updated'}`, route: '/module/study', source: 'user' }) };
+        return { studyCourses: next, activityLog: appendActivity(state, { module: 'study', title: 'Course updated', detail: `${code} â€¢ ${patch.grade ? `Grade ${patch.grade}` : 'Details updated'}`, route: '/module/study', source: 'user' }) };
       }),
       deleteStudyCourse: (code) => set((state) => {
         const existing = state.studyCourses.find((c)=>c.code===code); if(!existing) return {};
-        return { studyCourses: state.studyCourses.filter((c)=>c.code!==code), studyAssignments: state.studyAssignments.filter((a)=>a.courseCode!==code), studyExams: state.studyExams.filter((e)=>e.courseCode!==code), studyStudyBlocks: state.studyStudyBlocks.filter((b)=>b.courseCode!==code), activityLog: appendActivity(state,{ module:'study', title:'Course removed', detail:`${existing.code} • ${existing.title}`, route:'/module/study', source:'user' }) };
+        return { studyCourses: state.studyCourses.filter((c)=>c.code!==code), studyAssignments: state.studyAssignments.filter((a)=>a.courseCode!==code), studyExams: state.studyExams.filter((e)=>e.courseCode!==code), studyStudyBlocks: state.studyStudyBlocks.filter((b)=>b.courseCode!==code), activityLog: appendActivity(state,{ module:'study', title:'Course removed', detail:`${existing.code} â€¢ ${existing.title}`, route:'/module/study', source:'user' }) };
       }),
       addStudyAssignment: (input) => set((state) => {
         const title = input.title.trim(); if(!title) return {};
-        const assignment: AssignmentItem = { id: nextId('asg'), title, courseCode: input.courseCode.trim()||'COURSE', dueLabel: input.dueLabel.trim()||'TBD', weight: input.weight.trim()||'—', progress: Math.max(0, Math.min(1, Number(input.progress)||0)), checklist: [] };
-        return { studyAssignments:[assignment,...state.studyAssignments], activityLog: appendActivity(state,{ module:'study', title:'Assignment added', detail:`${assignment.courseCode} • ${assignment.title}`, route:'/module/study', source:'user' }) };
+        const assignment: AssignmentItem = { id: nextId('asg'), title, courseCode: input.courseCode.trim()||'COURSE', dueLabel: input.dueLabel.trim()||'TBD', weight: input.weight.trim()||'â€”', progress: Math.max(0, Math.min(1, Number(input.progress)||0)), checklist: [] };
+        return { studyAssignments:[assignment,...state.studyAssignments], activityLog: appendActivity(state,{ module:'study', title:'Assignment added', detail:`${assignment.courseCode} â€¢ ${assignment.title}`, route:'/module/study', source:'user' }) };
       }),
       updateStudyAssignment: (assignmentId, patch) => set((state) => {
         const existing = state.studyAssignments.find((a)=>a.id===assignmentId); if(!existing) return {};
@@ -1181,7 +1181,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       addStudyExam: (input) => set((state) => {
         const title=input.title.trim(); if(!title) return {};
         const exam: ExamItem = { id: nextId('exam'), courseCode: input.courseCode.trim()||'COURSE', title, daysAway: Math.max(0, Math.round(Number(input.daysAway)||0)), dateLabel: input.dateLabel.trim()||'TBD', room: input.room.trim()||'TBA', readiness: Math.max(0, Math.min(100, Math.round(Number(input.readiness)||0))) };
-        return { studyExams: [...state.studyExams, exam].sort((a,b)=>a.daysAway-b.daysAway), activityLog: appendActivity(state,{ module:'study', title:'Exam added', detail:`${exam.courseCode} • ${exam.title}`, route:'/module/study', source:'user' }) };
+        return { studyExams: [...state.studyExams, exam].sort((a,b)=>a.daysAway-b.daysAway), activityLog: appendActivity(state,{ module:'study', title:'Exam added', detail:`${exam.courseCode} â€¢ ${exam.title}`, route:'/module/study', source:'user' }) };
       }),
       updateStudyExam: (examId, patch) => set((state) => {
         const existing = state.studyExams.find((e)=>e.id===examId); if(!existing) return {};
@@ -1208,7 +1208,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'study',
             title: nextDone ? 'Checklist item completed' : 'Checklist item reopened',
-            detail: `${assignment.courseCode} · ${checklistItem.label}`,
+            detail: `${assignment.courseCode} Â· ${checklistItem.label}`,
             route: '/module/study',
             source: 'user',
           }),
@@ -1221,7 +1221,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'study',
             title: 'Study block scheduled',
-            detail: `${block.courseCode} · ${block.title} · ${block.day} ${block.time}`,
+            detail: `${block.courseCode} Â· ${block.title} Â· ${block.day} ${block.time}`,
             route: '/module/study',
             source: 'user',
           }),
@@ -1235,7 +1235,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'study',
             title: 'Study block removed',
-            detail: `${existing.courseCode} · ${existing.title}`,
+            detail: `${existing.courseCode} Â· ${existing.title}`,
             route: '/module/study',
             source: 'user',
           }),
@@ -1317,7 +1317,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'career',
             title: 'Skill added',
-            detail: `${skill.name} · ${Math.round(skill.proficiency * 100)}% proficiency`,
+            detail: `${skill.name} Â· ${Math.round(skill.proficiency * 100)}% proficiency`,
             route: '/module/career',
             source: 'user',
           }),
@@ -1484,7 +1484,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'career',
             title: 'Application added',
-            detail: `${application.role} · ${application.company}`,
+            detail: `${application.role} Â· ${application.company}`,
             route: '/module/career',
             source: 'user',
           }),
@@ -1511,7 +1511,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'career',
             title: 'Application updated',
-            detail: `${patch.role?.trim() || existing.role} · ${patch.company?.trim() || existing.company}`,
+            detail: `${patch.role?.trim() || existing.role} Â· ${patch.company?.trim() || existing.company}`,
             route: '/module/career',
             source: 'user',
           }),
@@ -1526,7 +1526,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'career',
             title: `Application moved to ${formatApplicationStatus(status)}`,
-            detail: `${existing.role} · ${existing.company}`,
+            detail: `${existing.role} Â· ${existing.company}`,
             route: '/module/career',
             source: 'user',
           }),
@@ -1540,7 +1540,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'career',
             title: 'Application deleted',
-            detail: `${existing.role} · ${existing.company}`,
+            detail: `${existing.role} Â· ${existing.company}`,
             route: '/module/career',
             source: 'user',
           }),
@@ -1586,7 +1586,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(state, {
             module: 'workspace',
             title: 'Folder deleted',
-            detail: `${target.name} · documents moved to ${remaining[0]!.name}`,
+            detail: `${target.name} Â· documents moved to ${remaining[0]!.name}`,
             route: '/module/workspace',
             source: 'user',
           }),
@@ -1642,7 +1642,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(current, {
             module: 'workspace',
             title: 'Document added',
-            detail: `${document.title} · ${document.category}`,
+            detail: `${document.title} Â· ${document.category}`,
             route: '/module/workspace',
             source: 'user',
           }),
@@ -1776,7 +1776,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             activityLog: appendActivity(state, {
               module: 'automation',
               title: wasGranted ? 'Permission revoked' : 'Permission granted',
-              detail: `${workflow.name} · ${formatPermissionLabel(permissionId)}`,
+              detail: `${workflow.name} Â· ${formatPermissionLabel(permissionId)}`,
               route: '/module/automation',
               source: 'user',
             }),
@@ -1826,7 +1826,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           activityLog: appendActivity(current, {
             module: 'automation',
             title: 'Automation created',
-            detail: `${name} · ${action}`,
+            detail: `${name} Â· ${action}`,
             route: '/module/automation',
             source: 'user',
           }),
@@ -1834,264 +1834,45 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         return workflow;
       },
 
-      runAutomationWorkflow: (workflowId) => {
+      runAutomationWorkflow: async (workflowId) => {
         const state = get();
         const workflow = state.automationWorkflows.find((item) => item.id === workflowId);
         if (!workflow) {
           return { ok: false, status: 'error', message: 'That automation rule no longer exists.' };
         }
-        const now = Date.now();
-
-        const logSkipped = (detail: string) => {
-          set((current) => ({
-            automationLogs: [
-              {
-                id: nextId('log'),
-                workflowId: workflow.id,
-                workflowName: workflow.name,
-                result: 'skipped' as const,
-                detail,
-                createdAt: now,
-              },
-              ...current.automationLogs,
-            ].slice(0, AUTOMATION_LOG_LIMIT),
-            activityLog: appendActivity(current, {
-              module: 'automation',
-              title: 'Automation blocked',
-              detail: `${workflow.name} · ${detail}`,
-              route: '/module/automation',
-              source: 'automation',
-            }),
-          }));
-        };
-
         if (!workflow.enabled) {
-          const message = 'This workflow is paused. Enable it before simulating a run.';
-          logSkipped('Workflow is paused');
-          return { ok: false, status: 'blocked', message };
+          return { ok: false, status: 'blocked', message: 'This workflow is paused. Enable it before running.' };
         }
-
-        const missing = getMissingPermissions(workflow);
-        if (missing.length > 0) {
-          const detail = `Missing ${missing.join(', ')} permission${missing.length === 1 ? '' : 's'}`;
-          logSkipped(detail);
-          const labels = missing.map((permission) => formatPermissionLabel(permission)).join(', ');
-          return {
-            ok: false,
-            status: 'blocked',
-            message: `Blocked by the Zero-Trust guard — grant ${labels} before running.`,
-          };
-        }
-
-        if (workflow.lastRunAt != null && workflow.cooldownSeconds > 0) {
-          const elapsed = now - workflow.lastRunAt;
-          const windowMs = workflow.cooldownSeconds * 1000;
-          if (elapsed < windowMs) {
-            const remaining = Math.ceil((windowMs - elapsed) / 1000);
-            const detail = `Cooldown active · retry in ${formatCooldownDuration(remaining)}`;
-            logSkipped(detail);
-            return {
-              ok: false,
-              status: 'blocked',
-              message: `Cooldown active — try again in ${formatCooldownDuration(remaining)}.`,
-            };
+        try {
+          const { runBackendWorkflow } = await import('@/repositories/automation-repository');
+          const { refreshBackendWorkspace } = await import('@/repositories/sync-engine');
+          const key = (get() as any).serverIds?.[workflowId];
+          if (!key) {
+            // Workflow exists locally but has no backend id yet; sync first.
+            await refreshBackendWorkspace();
+            const key2 = (get() as any).serverIds?.[workflowId];
+            if (!key2) return { ok: false, status: 'error', message: 'Workflow is not synced to backend yet. Try again after sync completes.' };
+            await runBackendWorkflow(key2);
+          } else {
+            await runBackendWorkflow(key);
           }
+          await refreshBackendWorkspace();
+          return {
+            ok: true,
+            status: 'recorded' as any,
+            message: 'Run recorded on backend. No external action executor is configured, so no module side effects were applied.',
+          };
+        } catch (e: any) {
+          const msg = e?.message || 'Backend run failed.';
+          return { ok: false, status: 'error', message: msg };
         }
-
-        const effect = executeAutomationEffect(workflow, state, now);
-        if (!effect) {
-          const detail = 'No target was available for this action';
-          logSkipped(detail);
-          return { ok: false, status: 'error', message: `Could not run ${workflow.name}: ${detail}.` };
-        }
-
-        const recordId = nextId('undo');
-        const record: AutomationUndoRecord = {
-          id: recordId,
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          summary: effect.detail,
-          actions: effect.actions,
-          createdAt: now,
-        };
-        const logEntry: AutomationLogEntry = {
-          id: nextId('log'),
-          workflowId: workflow.id,
-          workflowName: workflow.name,
-          result: 'applied',
-          detail: effect.detail,
-          createdAt: now,
-        };
-
-        set((current) => ({
-          ...effect.changes,
-          automationWorkflows: current.automationWorkflows.map((item) =>
-            item.id === workflowId
-              ? { ...item, lastRunAt: now, lastRun: 'Just now' }
-              : item,
-          ),
-          automationLogs: [logEntry, ...current.automationLogs].slice(0, AUTOMATION_LOG_LIMIT),
-          automationUndoRecords: [record, ...current.automationUndoRecords].slice(
-            0,
-            AUTOMATION_UNDO_LIMIT,
-          ),
-          activityLog: appendActivity(current, {
-            module: 'automation',
-            title: `${workflow.name} executed`,
-            detail: effect.detail,
-            route: '/module/automation',
-            source: 'automation',
-          }),
-        }));
-
-        return {
-          ok: true,
-          status: 'applied',
-          message: effect.detail,
-          recordId,
-        };
       },
 
       undoAutomationExecution: (recordId) => {
-        const state = get();
-        const record = state.automationUndoRecords.find((item) => item.id === recordId);
-        if (!record) {
-          return { ok: false, status: 'error', message: 'That undo record no longer exists.' };
-        }
-        if (record.undoneAt) {
-          return { ok: false, status: 'error', message: 'This run has already been undone.' };
-        }
-        const now = Date.now();
-        if (now - record.createdAt > AUTOMATION_UNDO_WINDOW_MS) {
-          return {
-            ok: false,
-            status: 'error',
-            message: 'The undo window for this run has expired.',
-          };
-        }
-
-        let financeAccounts = state.financeAccounts;
-        let financeTransactions = state.financeTransactions;
-        let financeGoals = state.financeGoals;
-        let productivityTasks = state.productivityTasks;
-        let productivityReminders = state.productivityReminders;
-        let studyStudyBlocks = state.studyStudyBlocks;
-        let workspaceDocuments = state.workspaceDocuments;
-        let assistantThreads = state.assistantThreads;
-        let assistantActiveThreadId = state.assistantActiveThreadId;
-
-        for (const action of record.actions) {
-          switch (action.kind) {
-            case 'remove-reminder':
-              productivityReminders = productivityReminders.filter((item) => item.id !== action.id);
-              break;
-            case 'remove-task':
-              productivityTasks = productivityTasks.filter((item) => item.id !== action.id);
-              break;
-            case 'remove-study-block':
-              studyStudyBlocks = studyStudyBlocks.filter((item) => item.id !== action.id);
-              break;
-            case 'remove-workspace-document':
-              workspaceDocuments = workspaceDocuments.filter((item) => item.id !== action.id);
-              break;
-            case 'remove-assistant-thread': {
-              const remaining = assistantThreads.filter((item) => item.id !== action.id);
-              if (remaining.length === 0) {
-                const fallback = createEmptyAssistantThread(nextId('thread'));
-                assistantThreads = [fallback];
-                assistantActiveThreadId = fallback.id;
-              } else {
-                assistantThreads = remaining;
-                if (!remaining.some((item) => item.id === assistantActiveThreadId)) {
-                  assistantActiveThreadId = remaining.some(
-                    (item) => item.id === action.previousActiveThreadId,
-                  )
-                    ? action.previousActiveThreadId
-                    : remaining[0]!.id;
-                }
-              }
-              break;
-            }
-            case 'reverse-finance-transfer': {
-              const transaction = financeTransactions.find(
-                (item) => item.id === action.transactionId,
-              );
-              if (!transaction) {
-                return {
-                  ok: false,
-                  status: 'error',
-                  message: 'The linked finance transaction no longer exists, so it cannot be reversed.',
-                };
-              }
-              financeTransactions = financeTransactions.filter(
-                (item) => item.id !== action.transactionId,
-              );
-              financeAccounts = financeAccounts.map((account) => {
-                if (account.id === action.fromAccountId) {
-                  return {
-                    ...account,
-                    balance: Number((account.balance + action.amount).toFixed(2)),
-                  };
-                }
-                if (account.id === action.toAccountId) {
-                  return {
-                    ...account,
-                    balance: Number((account.balance - action.amount).toFixed(2)),
-                  };
-                }
-                return account;
-              });
-              if (action.goalId) {
-                financeGoals = financeGoals.map((goal) =>
-                  goal.id === action.goalId
-                    ? { ...goal, saved: Math.max(0, Number((goal.saved - action.amount).toFixed(2))) }
-                    : goal,
-                );
-              }
-              break;
-            }
-          }
-        }
-
-        set((current) => ({
-          financeAccounts,
-          financeTransactions,
-          financeGoals,
-          productivityTasks,
-          productivityReminders,
-          studyStudyBlocks,
-          workspaceDocuments,
-          assistantThreads,
-          assistantActiveThreadId,
-          automationUndoRecords: current.automationUndoRecords.map((item) =>
-            item.id === recordId ? { ...item, undoneAt: now } : item,
-          ),
-          automationLogs: [
-            {
-              id: nextId('log'),
-              workflowId: record.workflowId,
-              workflowName: record.workflowName,
-              result: 'undone' as const,
-              detail: `Undid ${record.summary}`,
-              createdAt: now,
-            },
-            ...current.automationLogs,
-          ].slice(0, AUTOMATION_LOG_LIMIT),
-          activityLog: appendActivity(current, {
-            module: 'automation',
-            title: `${record.workflowName} undone`,
-            detail: `Rolled back: ${record.summary}`,
-            route: '/module/automation',
-            source: 'automation',
-          }),
-        }));
-
-        return {
-          ok: true,
-          status: 'undone',
-          message: `Undid ${record.workflowName}: ${record.summary}`,
-          recordId,
-        };
+        // Backend-authoritative mode: no local side effects are applied by runs, so undo is not applicable.
+        const record = get().automationUndoRecords.find((item) => item.id === recordId);
+        if (!record) return { ok: false, status: 'error', message: 'This run cannot be undone because no local side effects were applied.' };
+        return { ok: false, status: 'error', message: 'Undo is unavailable. Automation runs are backend-recorded only and apply no local side effects.' };
       },
       };
     },
@@ -2309,3 +2090,4 @@ export function getAutomationSummary(
     blocked,
   };
 }
+

@@ -172,7 +172,7 @@ export interface AutomationUndoRecord {
 
 export interface AutomationRunResult {
   ok: boolean;
-  status: 'applied' | 'blocked' | 'skipped' | 'undone' | 'error';
+  status: 'applied' | 'blocked' | 'skipped' | 'undone' | 'error' | 'recorded';
   message: string;
   recordId?: string;
 }
