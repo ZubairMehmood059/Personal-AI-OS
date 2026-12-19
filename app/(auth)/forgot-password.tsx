@@ -6,8 +6,9 @@ import { ArrowLeft, Mail, MailCheck, SendHorizontal } from 'lucide-react-native'
 
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';
+import { getErrorMessage } from '@/api/errors';
 import { isValidEmail } from '@/lib/validation';
-import { sessionApi } from '@/services/session';
+import { getSessionMode, sessionApi } from '@/services/session';
 import { radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -36,8 +37,8 @@ export default function ForgotPasswordScreen() {
       const result = await sessionApi.forgotPassword({ email: email.trim() });
       setConfirmation(result.message);
       setSubmitted(true);
-    } catch {
-      setError('Unable to send reset link. Please try again.');
+    } catch (submitError) {
+      setError(getErrorMessage(submitError, 'Unable to submit the reset request. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -53,7 +54,7 @@ export default function ForgotPasswordScreen() {
             Reset your password
           </Text>
           <Text style={[type.bodyMedium, { color: colors.mutedText }]}>
-            Enter your account email. If an account exists, we will send a secure reset link.
+            Enter your account email to request a password reset.
           </Text>
         </View>
 
@@ -77,10 +78,10 @@ export default function ForgotPasswordScreen() {
               <MailCheck size={19} color={colors.success} strokeWidth={2.1} />
             </View>
             <View style={styles.bannerCopy}>
-              <Text style={[type.titleSmall, { color: colors.success }]}>Check your inbox</Text>
+              <Text style={[type.titleSmall, { color: colors.success }]}>Request received</Text>
               <Text style={[type.bodySmall, { color: colors.onSurface }]}>
                 {confirmation ??
-                  'If an account exists, a reset link will be sent. Please check your inbox.'}
+                  'If the account exists, a password reset request was recorded.'}
               </Text>
             </View>
           </View>
@@ -98,7 +99,7 @@ export default function ForgotPasswordScreen() {
               setConfirmation(null);
             }
           }}
-          placeholder="zain.alam@university.edu"
+          placeholder={getSessionMode() === 'backend' ? 'you@example.com' : 'zain.alam@university.edu'}
           error={error}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -134,8 +135,9 @@ export default function ForgotPasswordScreen() {
         ]}
       >
         <Text style={[type.labelSmall, styles.noteText, { color: colors.mutedText }]}>
-          Local preview mode — password reset uses the session adapter and does not send real
-          email until the backend auth API is connected.
+          {getSessionMode() === 'backend'
+            ? 'Email delivery requires the server MAIL_* configuration. This screen never claims an email was sent.'
+            : 'Developer mock mode: no email is sent. Use the backend mode for real reset requests.'}
         </Text>
       </View>
     </AuthScaffold>

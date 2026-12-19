@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
@@ -6,10 +6,14 @@ import { Check, Sparkles } from 'lucide-react-native';
 
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { GlassPrimaryButton, LiquidGlassCard } from '@/components/glass';
+import { getErrorMessage } from '@/api/errors';
+import { updateSettings } from '@/api/users';
+import { getSessionMode } from '@/services/session';
 import { useAuthStore } from '@/state/auth-store';
 import {
   ASSISTANT_TONES,
   FOCUS_PILLARS,
+  serializeSelectedPillars,
   useOnboardingStore,
   type AssistantToneId,
   type FocusPillarId,
@@ -24,14 +28,31 @@ export default function OnboardingScreen() {
   const togglePillar = useOnboardingStore((state) => state.togglePillar);
   const setAssistantTone = useOnboardingStore((state) => state.setAssistantTone);
   const completeOnboarding = useOnboardingStore((state) => state.completeOnboarding);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const hasPillars = selectedPillars.length > 0;
 
-  const handleLaunch = () => {
-    if (!hasPillars) return;
-    completeOnboarding();
-    useAuthStore.getState().completeOnboarding();
-    router.replace('/');
+  const handleLaunch = async () => {
+    if (!hasPillars || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      if (getSessionMode() === 'backend') {
+        await updateSettings({
+          onboardingCompleted: true,
+          assistantTone,
+          selectedPillars: serializeSelectedPillars(selectedPillars),
+        });
+      }
+      completeOnboarding();
+      useAuthStore.getState().completeOnboarding();
+      router.replace('/');
+    } catch (error) {
+      setSaveError(getErrorMessage(error, 'Unable to save your setup. Please try again.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const selectedFill = withAlpha(colors.primary, isDark ? 0.16 : 0.1);
@@ -140,10 +161,17 @@ export default function OnboardingScreen() {
           })}
         </View>
 
+        {saveError ? (
+          <Text style={[type.labelSmall, { color: colors.error }]} accessibilityRole="alert">
+            {saveError}
+          </Text>
+        ) : null}
+
         <GlassPrimaryButton
           label="Launch Personal AI OS"
           fullWidth
-          disabled={!hasPillars}
+          disabled={!hasPillars || saving}
+          loading={saving}
           onPress={handleLaunch}
           icon={<Sparkles size={18} color={colors.onPrimary} strokeWidth={2.1} />}
         />

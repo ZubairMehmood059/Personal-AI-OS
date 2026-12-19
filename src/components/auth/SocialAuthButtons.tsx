@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Svg, { Path } from 'react-native-svg';
 import { AlertCircle } from 'lucide-react-native';
 
+import { getSessionMode } from '@/services/session';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -30,15 +31,11 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
 
   const handleGooglePress = () => {
     if (loading) return;
-    setLoading(true);
-    setNotice(null);
-    // UI-only preview: no real OAuth configured.
-    setTimeout(() => {
-      setLoading(false);
-      setNotice(
-        'Google Sign-In is UI-only in this preview (OAuth is not configured). Use email/password for now.'
-      );
-    }, 700);
+    setNotice(
+      getSessionMode() === 'backend'
+        ? 'Google Sign-In is unavailable in this build: no Google OAuth client or token provider is configured. Use email and password.'
+        : 'Google Sign-In is unavailable in developer preview mode. Use email and password.',
+    );
   };
 
   const buttonBg = isDark ? withAlpha(colors.surface, 0.72) : withAlpha('#FFFFFF', 0.88);
@@ -56,7 +53,7 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${actionLabel} with Google`}
-        accessibilityHint="UI-only preview. Google OAuth is not configured."
+        accessibilityHint="Google Sign-In is not available in this build. Use email and password."
         disabled={loading}
         onPress={handleGooglePress}
         style={({ pressed }) => [
@@ -76,7 +73,7 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
       </Pressable>
 
       <Text style={[type.labelSmall, styles.previewLabel, { color: colors.mutedText }]}>
-        Google Sign-In is preview UI only (OAuth not configured).
+        Google Sign-In is not available in this build. Use email and password.
       </Text>
 
       {notice ? (

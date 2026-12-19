@@ -7,8 +7,11 @@ import { AlertCircle, Eye, EyeOff, LockKeyhole, LogIn, Mail } from 'lucide-react
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';
+import { isMockAuthEnabled } from '@/api/config';
+import { getErrorMessage } from '@/api/errors';
+import { getSettings } from '@/api/users';
 import { DEMO_CREDENTIALS, isValidEmail } from '@/lib/validation';
-import { sessionApi } from '@/services/session';
+import { getSessionMode, sessionApi } from '@/services/session';
 import { useAuthStore } from '@/state/auth-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
 import { radii, spacing, type, withAlpha } from '@/theme';
@@ -60,13 +63,33 @@ export default function LoginScreen() {
       }
       const auth = useAuthStore.getState();
       auth.setSession(result);
-      // Existing accounts sign in to the workspace; new accounts onboard via /register.
-      auth.completeOnboarding();
-      router.replace('/');
+
+      let completed = true;
+      if (getSessionMode() === 'backend') {
+        try {
+          const settings = await getSettings();
+          onboarding.applyServerSettings({
+            selectedPillars: settings.selectedPillars,
+            assistantTone: settings.assistantTone,
+            onboardingCompleted: settings.onboardingCompleted,
+            fullName: result.user.displayName,
+            email: normalizedEmail,
+          });
+          completed = settings.onboardingCompleted;
+        } catch {
+          // The session is valid even if settings could not be fetched.
+        }
+      }
+
+      if (completed) {
+        auth.completeOnboarding();
+        router.replace('/');
+      } else {
+        auth.beginOnboarding();
+        router.replace('/onboarding');
+      }
     } catch (error) {
-      setAuthError(
-        error instanceof Error ? error.message : 'Unable to sign in. Please try again.',
-      );
+      setAuthError(getErrorMessage(error, 'Unable to sign in. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -98,7 +121,7 @@ export default function LoginScreen() {
               if (errors.email) setErrors((current) => ({ ...current, email: undefined }));
               if (authError) setAuthError(null);
             }}
-            placeholder="zain.alam@university.edu"
+            placeholder={isMockAuthEnabled() ? DEMO_CREDENTIALS.email : 'you@example.com'}
             error={errors.email}
             keyboardType="email-address"
             autoCapitalize="none"
@@ -159,16 +182,18 @@ export default function LoginScreen() {
           </View>
         ) : null}
 
-        <View style={styles.helperRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Use demo credentials"
-            onPress={fillDemo}
-            hitSlop={4}
-            style={({ pressed }) => [styles.helperLink, pressed && { opacity: 0.65 }]}
-          >
-            <Text style={[type.labelMedium, { color: colors.primary }]}>Use demo credentials</Text>
-          </Pressable>
+        <View style={[styles.helperRow, !isMockAuthEnabled() && styles.helperRowEnd]}>
+          {isMockAuthEnabled() ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Use demo credentials"
+              onPress={fillDemo}
+              hitSlop={4}
+              style={({ pressed }) => [styles.helperLink, pressed && { opacity: 0.65 }]}
+            >
+              <Text style={[type.labelMedium, { color: colors.primary }]}>Use demo credentials</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Forgot password"
@@ -203,9 +228,11 @@ export default function LoginScreen() {
         </Text>
       </Pressable>
 
-      <Text style={[type.labelSmall, styles.previewNote, { color: colors.mutedText }]}>
-        Local preview mode — backend authentication is not connected yet.
-      </Text>
+      {isMockAuthEnabled() ? (
+        <Text style={[type.labelSmall, styles.previewNote, { color: colors.mutedText }]}>
+          Developer mock authentication is active. Use the demo account for local preview.
+        </Text>
+      ) : null}
     </AuthScaffold>
   );
 }
@@ -245,6 +272,9 @@ const styles = StyleSheet.create({
     columnGap: spacing.sm,
     rowGap: 0,
     marginTop: -4,
+  },
+  helperRowEnd: {
+    justifyContent: 'flex-end',
   },
   helperLink: {
     minHeight: 44,

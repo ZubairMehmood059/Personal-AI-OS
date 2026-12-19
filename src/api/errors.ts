@@ -158,7 +158,9 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   if (error.kind === 'network') return 'Unable to reach the server. Check your connection and try again.';
   if (error.kind === 'canceled') return 'The request was canceled.';
   if (error.status === 401) {
-    return 'Your session has expired. Please sign in again.';
+    if (error.code === 'SESSION_EXPIRED') return 'Your session has expired. Please sign in again.';
+    if (!error.hasBackendPayload) return 'Your session has expired. Please sign in again.';
+    return error.message || 'Invalid email or password.';
   }
   if (error.status === 403) {
     // Non-JSON 403 from Spring Security means the token was not accepted.

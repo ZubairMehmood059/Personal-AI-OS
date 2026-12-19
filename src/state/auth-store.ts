@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { configureAuthBridge } from '@/api/client';
 import { getAuthMode } from '@/api/config';
+import { getSettings } from '@/api/users';
 import { CANONICAL_PROFILE } from '@/data/mock-data';
 import { secureStorage, secureStorageKeys } from '@/services/secure-storage';
 import {
@@ -12,6 +13,7 @@ import {
   type AuthSession,
   type AuthUser,
 } from '@/services/session';
+import { useOnboardingStore } from '@/state/onboarding-store';
 
 export type AuthStatus = 'hydrating' | 'anonymous' | 'authenticated';
 
@@ -106,6 +108,23 @@ export const useAuthStore = create<AuthState>()(
               accessTokenExpiresAt: result.session.expiresAt,
               error: null,
             });
+            if (getSessionMode() === 'backend') {
+              // Restore server-side onboarding/settings preferences. A failure
+              // here must not discard a valid authenticated session.
+              try {
+                const settings = await getSettings();
+                useOnboardingStore.getState().applyServerSettings({
+                  selectedPillars: settings.selectedPillars,
+                  assistantTone: settings.assistantTone,
+                  onboardingCompleted: settings.onboardingCompleted,
+                  fullName: result.user.displayName,
+                  email: result.user.email,
+                });
+                set({ hasCompletedOnboarding: settings.onboardingCompleted });
+              } catch {
+                // Keep local onboarding state; screens surface API errors.
+              }
+            }
           } catch (error) {
             await secureStorage.deleteItem(secureStorageKeys.refreshToken);
             set({

@@ -17,6 +17,7 @@ import {
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';
+import { getErrorMessage } from '@/api/errors';
 import { isValidEmail } from '@/lib/validation';
 import { sessionApi } from '@/services/session';
 import { useAuthStore } from '@/state/auth-store';
@@ -84,9 +85,7 @@ export default function RegisterScreen() {
       auth.beginOnboarding();
       router.push('/onboarding');
     } catch (error) {
-      setAuthError(
-        error instanceof Error ? error.message : 'Unable to create account. Please try again.',
-      );
+      setAuthError(getErrorMessage(error, 'Unable to create account. Please try again.'));
     } finally {
       setSubmitting(false);
     }
