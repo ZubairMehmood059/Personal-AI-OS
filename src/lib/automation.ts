@@ -14,7 +14,7 @@ import {
  * and reversed inside the workspace store without touching production APIs.
  */
 
-export type AutomationLogResult = 'applied' | 'skipped' | 'undone';
+export type AutomationLogResult = 'applied' | 'skipped' | 'undone' | 'recorded';
 
 export interface AutomationPermissionMeta {
   id: string;

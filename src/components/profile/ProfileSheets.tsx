@@ -33,7 +33,9 @@ import {
 } from '@/components/glass';
 import { isValidEmail } from '@/lib/validation';
 import { resolveProfileIdentity } from '@/lib/profile';
+import { getErrorMessage } from '@/api/errors';
 import { getSessionMode, sessionPlatform } from '@/services/session';
+import { saveProfileName } from '@/repositories/profile-repository';
 import { useAuthStore } from '@/state/auth-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
@@ -164,6 +166,9 @@ export function AccountSettingsSheet({
   const [university, setUniversity] = useState(identity.university);
   const [major, setMajor] = useState(identity.major);
   const [errors, setErrors] = useState<AccountErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const backendMode = getSessionMode() === 'backend';
 
   useEffect(() => {
     if (!visible) return;
@@ -172,6 +177,7 @@ export function AccountSettingsSheet({
     setUniversity(identity.university);
     setMajor(identity.major);
     setErrors({});
+    setSaveError(null);
     // Reset drafts only when the sheet opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -183,30 +189,46 @@ export function AccountSettingsSheet({
       delete next[field];
       return next;
     });
+    if (saveError) setSaveError(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return;
     const next: AccountErrors = {};
     if (!fullName.trim()) next.fullName = 'Full name is required.';
     else if (fullName.trim().length < 2) next.fullName = 'Enter at least 2 characters.';
-    if (!email.trim()) next.email = 'Email is required.';
-    else if (!isValidEmail(email)) next.email = 'Enter a valid email address.';
+    if (!backendMode) {
+      if (!email.trim()) next.email = 'Email is required.';
+      else if (!isValidEmail(email)) next.email = 'Enter a valid email address.';
+    }
     if (!university.trim()) next.university = 'University or organization is required.';
     if (!major.trim()) next.major = 'Major or track is required.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
     const nextName = fullName.trim();
-    const nextEmail = email.trim().toLowerCase();
-    useOnboardingStore.getState().setIdentity({
-      fullName: nextName,
-      email: nextEmail,
-      university: university.trim(),
-      major: major.trim(),
-    });
-    useAuthStore.getState().updateProfile({ displayName: nextName, email: nextEmail });
-    onSaved('Account settings saved.');
-    onClose();
+    const nextEmail = backendMode ? identity.email : email.trim().toLowerCase();
+    setSaving(true);
+    setSaveError(null);
+    try {
+      if (backendMode) {
+        await saveProfileName(nextName);
+      } else {
+        useAuthStore.getState().updateProfile({ displayName: nextName, email: nextEmail });
+      }
+      useOnboardingStore.getState().setIdentity({
+        fullName: nextName,
+        email: nextEmail,
+        university: university.trim(),
+        major: major.trim(),
+      });
+      onSaved(backendMode ? 'Account name saved to your account.' : 'Account settings saved.');
+      onClose();
+    } catch (error) {
+      setSaveError(getErrorMessage(error, 'Unable to save account settings.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const iconColor = colors.mutedText;
@@ -220,11 +242,13 @@ export function AccountSettingsSheet({
       title="Account Settings"
       footer={
         <View style={styles.footerRow}>
-          <GlassOutlinedButton label="Cancel" onPress={onClose} style={styles.footerButton} />
+          <GlassOutlinedButton label="Cancel" onPress={onClose} style={styles.footerButton} disabled={saving} />
           <GlassPrimaryButton
-            label="Save Changes"
+            label={saving ? 'Saving…' : 'Save Changes'}
             onPress={handleSave}
             style={styles.footerButton}
+            loading={saving}
+            disabled={saving}
           />
         </View>
       }
@@ -251,6 +275,7 @@ export function AccountSettingsSheet({
         label="Email"
         value={email}
         onChangeText={(value) => {
+          if (backendMode) return;
           setEmail(value);
           clearError('email');
         }}
@@ -259,6 +284,7 @@ export function AccountSettingsSheet({
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
+        editable={!backendMode}
         icon={<Mail size={18} color={iconColor} strokeWidth={2} />}
       />
       <GlassTextField
@@ -287,15 +313,32 @@ export function AccountSettingsSheet({
         autoCapitalize="words"
         icon={<Briefcase size={18} color={iconColor} strokeWidth={2} />}
       />
+      {saveError ? (
+        <View
+          style={[
+            styles.previewNote,
+            {
+              backgroundColor: withAlpha(colors.error, 0.1),
+              borderColor: withAlpha(colors.error, 0.34),
+            },
+          ]}
+        >
+          <Text style={[type.labelSmall, styles.previewNoteText, { color: colors.error }]}>
+            {saveError}
+          </Text>
+        </View>
+      ) : null}
       <View
         style={[
           styles.previewNote,
           { backgroundColor: glass.fill, borderColor: glass.border },
         ]}
       >
-        <GlassPillBadge label="LOCAL PREVIEW" tone="accent" />
+        <GlassPillBadge label={backendMode ? 'BACKEND SYNC' : 'LOCAL PREVIEW'} tone="accent" />
         <Text style={[type.labelSmall, styles.previewNoteText, { color: colors.mutedText }]}>
-          Profile edits are stored on this device until the users API is connected.
+          {backendMode
+            ? 'Name is saved to your account. Email is managed by sign-in and is read-only here. University and track stay on this device for now.'
+            : 'Profile edits are stored on this device until the users API is connected.'}
         </Text>
       </View>
     </SheetShell>
@@ -330,11 +373,11 @@ export function PrivacySecuritySheet({ visible, onClose }: PrivacySecuritySheetP
   const sessionMode = devBypass
     ? 'Development workspace preview'
     : getSessionMode() === 'backend'
-      ? 'Backend API (not implemented)'
+      ? `Backend API (${sessionPlatform.apiBaseUrl})`
       : 'Local mock adapter';
   const tokenStorage = sessionPlatform.supportsPersistentSecrets
     ? `SecureStore on ${sessionPlatform.os}`
-    : 'Memory-only on web (not persisted)';
+    : 'Memory-only on web (not persisted; reload requires sign-in)';
 
   return (
     <SheetShell

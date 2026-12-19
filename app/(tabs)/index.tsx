@@ -32,6 +32,7 @@ import {
   GlassProgressBar,
   GlassSectionHeader,
   LiquidGlassCard,
+  SkeletonGlassBlock,
 } from '@/components/glass';
 import {
   HomeNotificationsOverlay,
@@ -53,6 +54,11 @@ import {
 import { getStudySummary, getTodaysClasses } from '@/lib/study';
 import { formatRelativeTime } from '@/lib/activity';
 import { QuickCommandSheet } from '@/navigation/QuickCommandSheet';
+import { useQuery } from '@tanstack/react-query';
+import { fetchDashboardSummary } from '@/api/dashboard';
+import { getSessionMode } from '@/services/session';
+import { refreshBackendWorkspace } from '@/repositories/sync-engine';
+import { useSyncStore } from '@/state/sync-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
 import {
   getAutomationSummary,
@@ -143,6 +149,19 @@ export default function HomeScreen() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [briefingCollapsed, setBriefingCollapsed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const backendMode = getSessionMode() === 'backend';
+  const syncStatus = useSyncStore((s) => s.status);
+  const syncError = useSyncStore((s) => s.error);
+  const syncHydrated = useSyncStore((s) => s.hydrated);
+  const syncPending = useSyncStore((s) => s.pending);
+
+  const dashboardQuery = useQuery({
+    queryKey: ['dashboard', 'summary'],
+    queryFn: fetchDashboardSummary,
+    enabled: backendMode,
+    staleTime: 30_000,
+    retry: 1,
+  });
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30_000);
@@ -363,6 +382,54 @@ export default function HomeScreen() {
             />
           </View>
         </LiquidGlassCard>
+
+        {backendMode ? (
+          <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
+            <View style={styles.syncRow}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                  {syncStatus === 'loading' && !syncHydrated
+                    ? 'Loading workspace…'
+                    : syncStatus === 'syncing'
+                      ? `Syncing changes${syncPending ? ` (${syncPending})` : ''}…`
+                      : syncStatus === 'error'
+                        ? 'Workspace sync issue'
+                        : 'Backend connected'}
+                </Text>
+                <Text
+                  style={[
+                    type.bodySmall,
+                    { color: syncStatus === 'error' ? colors.error : colors.mutedText },
+                  ]}
+                  numberOfLines={3}
+                >
+                  {syncError ??
+                    (dashboardQuery.isError
+                      ? 'Dashboard summary could not be refreshed. Local workspace data is still shown.'
+                      : syncHydrated
+                        ? 'Showing data from your account.'
+                        : 'Fetching your workspace from the server.')}
+                </Text>
+              </View>
+              {syncStatus === 'error' || dashboardQuery.isError ? (
+                <GlassOutlinedButton
+                  label="Retry"
+                  onPress={() => {
+                    void refreshBackendWorkspace();
+                    void dashboardQuery.refetch();
+                  }}
+                />
+              ) : null}
+            </View>
+            {syncStatus === 'loading' && !syncHydrated ? (
+              <View style={{ gap: 8, marginTop: spacing.sm }}>
+                <SkeletonGlassBlock height={14} width="92%" />
+                <SkeletonGlassBlock height={14} width="78%" />
+                <SkeletonGlassBlock height={14} width="64%" />
+              </View>
+            ) : null}
+          </LiquidGlassCard>
+        ) : null}
 
         {/* Smart Daily Briefing */}
         <LiquidGlassCard padding={spacing.lg} radius={radii.large}>
@@ -970,6 +1037,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
 
+  syncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   briefingHeader: {
     flexDirection: 'row',
     alignItems: 'center',

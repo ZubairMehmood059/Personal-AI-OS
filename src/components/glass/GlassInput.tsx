@@ -98,6 +98,7 @@ export interface GlassTextFieldProps {
   autoCorrect?: boolean;
   maxLength?: number;
   testID?: string;
+  editable?: boolean;
 }
 
 export function GlassTextField({
@@ -121,6 +122,7 @@ export function GlassTextField({
   autoCorrect,
   maxLength,
   testID,
+  editable = true,
 }: GlassTextFieldProps) {
   const { colors, glass } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -177,6 +179,7 @@ export function GlassTextField({
           onSubmitEditing={onSubmitEditing}
           maxLength={maxLength}
           testID={testID}
+          editable={editable}
           selectionColor={colors.primary}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
@@ -27,6 +27,9 @@ import {
   PrivacySecuritySheet,
 } from '@/components/profile/ProfileSheets';
 import { resolveProfileIdentity } from '@/lib/profile';
+import { getErrorMessage } from '@/api/errors';
+import { getSessionMode } from '@/services/session';
+import { saveServerSettings } from '@/repositories/profile-repository';
 import { useAuthStore } from '@/state/auth-store';
 import {
   ASSISTANT_TONES,
@@ -65,6 +68,7 @@ export default function ProfileScreen() {
   useEffect(
     () => () => {
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      if (glassSaveTimer.current) clearTimeout(glassSaveTimer.current);
     },
     [],
   );
@@ -90,6 +94,31 @@ export default function ProfileScreen() {
     setNotice(message);
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(null), 3200);
+  };
+
+  const glassSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persistSettings = async (patch: Parameters<typeof saveServerSettings>[0]) => {
+    if (getSessionMode() !== 'backend') return;
+    try {
+      await saveServerSettings(patch);
+    } catch (error) {
+      showNotice(getErrorMessage(error, 'Settings could not be saved to the server.'));
+    }
+  };
+
+  const handleModeChange = (nextMode: 'dark' | 'light' | 'system') => {
+    setMode(nextMode);
+    void persistSettings({ themeMode: nextMode });
+  };
+
+  const handleGlassIntensityChange = (value: number) => {
+    setGlassIntensity(value);
+    if (getSessionMode() !== 'backend') return;
+    if (glassSaveTimer.current) clearTimeout(glassSaveTimer.current);
+    glassSaveTimer.current = setTimeout(() => {
+      void persistSettings({ glassIntensity: value });
+    }, 500);
   };
 
   const handleSignOut = async () => {
@@ -146,7 +175,7 @@ export default function ProfileScreen() {
               {identity.email}
             </Text>
             <Text style={[type.labelSmall, { color: colors.primary }]} numberOfLines={2}>
-              {identity.major} • {identity.semester}
+              {identity.major} â€¢ {identity.semester}
             </Text>
           </View>
         </View>
@@ -158,15 +187,15 @@ export default function ProfileScreen() {
           Translucent Liquid Glass adapts seamlessly between light blue frost and deep midnight
           sapphire modes.
         </Text>
-        <GlassSegmentedControl options={THEME_OPTIONS} value={mode} onChange={setMode} />
+        <GlassSegmentedControl options={THEME_OPTIONS} value={mode} onChange={handleModeChange} />
         <GlassSlider
           label="Glass intensity"
           value={glassIntensity}
-          onChange={setGlassIntensity}
+          onChange={handleGlassIntensityChange}
           formatValue={(value) => `${Math.round(value * 100)}%`}
         />
         <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-          {isDark ? 'Deep Midnight Sapphire' : 'Frosted daylight'} · default 85%
+          {isDark ? 'Deep Midnight Sapphire' : 'Frosted daylight'} Â· default 85%
         </Text>
       </LiquidGlassCard>
 
@@ -190,7 +219,7 @@ export default function ProfileScreen() {
         <SettingLink
           icon={<ShieldCheck size={19} color={colors.primary} strokeWidth={2.05} />}
           label="Privacy & Security"
-          caption={`Biometric Lock ${biometricEnabled ? 'On' : 'Off'} • Zero-Trust Session`}
+          caption={`Biometric Lock ${biometricEnabled ? 'On' : 'Off'} â€¢ Zero-Trust Session`}
           accessibilityLabel="Open Privacy & Security"
           onPress={() => setActiveSheet('privacy')}
         />
@@ -214,7 +243,7 @@ export default function ProfileScreen() {
 
       <View style={styles.about}>
         <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-          Personal AI OS · v{version} · Local-first preview
+          Personal AI OS A� v{version} A� {getSessionMode() === 'backend' ? 'Backend-connected workspace' : 'Local-first preview'}
         </Text>
         <Text style={[type.labelSmall, { color: colors.mutedText }]}>
           Built with Expo, Skia and Reanimated
@@ -230,11 +259,15 @@ export default function ProfileScreen() {
         visible={activeSheet === 'ai'}
         onClose={() => setActiveSheet(null)}
         tone={assistantTone}
-        onToneChange={setAssistantTone}
+        onToneChange={(tone) => {
+          setAssistantTone(tone);
+          void persistSettings({ assistantTone: tone });
+        }}
         autoConfirmLowRisk={autoConfirmLowRisk}
-        onAutoConfirmChange={(enabled) =>
-          useWorkspaceStore.getState().setAssistantAutoConfirmLowRisk(enabled)
-        }
+        onAutoConfirmChange={(enabled) => {
+          useWorkspaceStore.getState().setAssistantAutoConfirmLowRisk(enabled);
+          void persistSettings({ assistantAutoConfirmLowRisk: enabled });
+        }}
       />
       <PrivacySecuritySheet
         visible={activeSheet === 'privacy'}
@@ -331,3 +364,4 @@ const styles = StyleSheet.create({
   divider: { marginHorizontal: spacing.sm },
   about: { alignItems: 'center', gap: 2, paddingTop: spacing.xs },
 });
+

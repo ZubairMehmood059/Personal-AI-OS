@@ -20,6 +20,8 @@ import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/state/auth-store';
 import { useThemeStore } from '@/state/theme-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
+import { getSessionMode } from '@/services/session';
+import { startBackendWorkspace, stopBackendWorkspace } from '@/repositories/sync-engine';
 import { fontAssets, getResponsiveLayout } from '@/theme';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -180,10 +182,22 @@ function RootNavigator() {
   const authStatus = useAuthStore((state) => state.status);
   const hasCompletedOnboarding = useAuthStore((state) => state.hasCompletedOnboarding);
   const devBypass = useAuthStore((state) => state.devBypass);
+  const authUserId = useAuthStore((state) => state.user?.id ?? null);
   const segments = useSegments() as string[];
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const responsive = getResponsiveLayout(width, height);
+
+  useEffect(() => {
+    if (getSessionMode() !== 'backend') return;
+    if (authStatus === 'authenticated' && authUserId) {
+      void startBackendWorkspace(authUserId);
+      return;
+    }
+    if (authStatus === 'anonymous') {
+      stopBackendWorkspace();
+    }
+  }, [authStatus, authUserId]);
 
   const inAuthGroup = segments[0] === '(auth)';
   const isOnboardingRoute = inAuthGroup && segments[1] === 'onboarding';

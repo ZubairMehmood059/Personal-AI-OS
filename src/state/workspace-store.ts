@@ -66,6 +66,19 @@ import {
   type AutomationUndoRecord,
 } from '@/lib/automation';
 import { formatFileSize, normalizeWorkspaceFileName } from '@/lib/workspace';
+import { getSessionMode } from '@/services/session';
+import {
+  configureSyncEngine,
+  isBackendSyncEnabled,
+  notifyWorkspaceChange,
+  registerSyncModules,
+} from '@/repositories/sync-engine';
+import { financeSyncModule } from '@/repositories/finance-repository';
+import { productivitySyncModule } from '@/repositories/productivity-repository';
+import { studySyncModule } from '@/repositories/study-repository';
+import { careerSyncModule } from '@/repositories/career-repository';
+import { workspaceSyncModule } from '@/repositories/workspace-repository';
+import { automationSyncModule } from '@/repositories/automation-repository';
 
 
 export interface AssistantProposalDecision {
@@ -613,7 +626,20 @@ function executeAutomationEffect(
 
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
-    (set, get) => ({
+    (rawSet, get, api) => {
+      // Every local mutation is diffed and forwarded to the repository sync
+      // engine when a real backend session is active. Hydration and server
+      // acknowledgements use the store's setState directly and never loop back.
+      const set = ((partial: any, replace?: boolean) => {
+        if (!isBackendSyncEnabled()) {
+          rawSet(partial, replace as any);
+          return;
+        }
+        const before = api.getState();
+        rawSet(partial, replace as any);
+        notifyWorkspaceChange(before as any, api.getState() as any);
+      }) as typeof rawSet;
+      return {
       taskOverrides: {},
       readNotificationIds: [],
       dismissedNotificationIds: [],
@@ -2067,7 +2093,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           recordId,
         };
       },
-    }),
+      };
+    },
     {
       name: 'paios.workspace.v1',
       version: 1,
@@ -2113,6 +2140,68 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     },
   ),
 );
+
+function resetBackendWorkspaceData(): void {
+  useWorkspaceStore.setState({
+    taskOverrides: {},
+    readNotificationIds: [],
+    dismissedNotificationIds: [],
+    activityLog: [],
+    assistantThreads: [],
+    assistantActiveThreadId: '',
+    assistantProposalDecisions: {},
+    assistantAutoConfirmLowRisk: false,
+    financeAccounts: [],
+    financeTransactions: [],
+    financeBudgets: [],
+    financeGoals: [],
+    productivityTasks: [],
+    productivityReminders: [],
+    productivityRoutines: [],
+    productivityRoutineProgress: {},
+    productivityNotes: [],
+    productivityGoals: [],
+    studyCourses: [],
+    studyAssignments: [],
+    studyExams: [],
+    studyStudyBlocks: [],
+    studyGpaOverride: null,
+    studyPomodoroEndMs: null,
+    studyPomodoroDurationMin: 25,
+    studyPomodoroRunning: false,
+    careerGoals: [],
+    careerSkills: [],
+    careerRoadmap: [],
+    careerProjects: [],
+    careerApplications: [],
+    workspaceFolders: [],
+    workspaceDocuments: [],
+    automationWorkflows: [],
+    automationLogs: [],
+    automationUndoRecords: [],
+  });
+}
+
+configureSyncEngine({
+  store: {
+    getState: () => useWorkspaceStore.getState() as unknown as Record<string, any>,
+    setState: (patch) =>
+      useWorkspaceStore.setState(patch as unknown as Partial<WorkspaceState>, false),
+    reset: resetBackendWorkspaceData,
+  },
+  isEnabled: () => getSessionMode() === 'backend',
+});
+
+// Register all domain modules so backend hydration replaces local seed data
+// with authoritative server snapshots (empty for fresh accounts).
+registerSyncModules([
+  financeSyncModule,
+  productivitySyncModule,
+  studySyncModule,
+  careerSyncModule,
+  workspaceSyncModule,
+  automationSyncModule,
+]);
 
 export function getAssistantProposalDisplay(
   proposalId: string,
