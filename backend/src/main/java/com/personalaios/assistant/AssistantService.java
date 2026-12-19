@@ -12,7 +12,9 @@ public class AssistantService {
  @Transactional public ThreadResponse createThread(UUID uid, ThreadRequest r){ AssistantThreadEntity t=new AssistantThreadEntity(); t.setUser(user(uid)); t.setTitle(r.title().trim()); t.setUpdatedLabel(Instant.now().toString()); threads.save(t); return toThread(t); }
  @Transactional public void deleteThread(UUID uid, UUID id){ threads.delete(thread(uid,id)); }
  @Transactional(readOnly=true) public ThreadDetailResponse getThread(UUID uid, UUID id){ AssistantThreadEntity t=thread(uid,id); var msgs=messages.findAllByThreadIdAndUserIdOrderByCreatedAtAsc(t.getId(), uid).stream().map(this::toMsg).toList(); return new ThreadDetailResponse(t.getId().toString(),t.getTitle(),t.getUpdatedLabel(),msgs); }
- @Transactional public SendMessageResponse sendMessage(UUID uid, UUID threadId, SendMessageRequest r){ AssistantThreadEntity t=thread(uid,threadId); User u=t.getUser();
+ // Intentionally not transactional: the user message must be committed before the provider call.
+ // If the provider is missing/unavailable, the request fails explicitly but the user's message is retained.
+ public SendMessageResponse sendMessage(UUID uid, UUID threadId, SendMessageRequest r){ AssistantThreadEntity t=thread(uid,threadId); User u=t.getUser();
   AssistantMessageEntity userMsg=new AssistantMessageEntity(); userMsg.setThread(t); userMsg.setUser(u); userMsg.setRole("user"); userMsg.setText(r.message().trim()); userMsg.setTimestampLabel(Instant.now().toString()); userMsg.setFollowUpsJson("[]"); messages.save(userMsg);
   String reply = ai.generateReply(r.message().trim()); // real provider or explicit config error
   AssistantMessageEntity aiMsg=new AssistantMessageEntity(); aiMsg.setThread(t); aiMsg.setUser(u); aiMsg.setRole("assistant"); aiMsg.setText(reply); aiMsg.setTimestampLabel(Instant.now().toString()); aiMsg.setFollowUpsJson("[]"); messages.save(aiMsg);

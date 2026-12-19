@@ -1,5 +1,5 @@
 package com.personalaios.workspace;
-import com.personalaios.user.User; import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
+import com.personalaios.user.User; import jakarta.persistence.*; import org.hibernate.annotations.JdbcTypeCode; import org.hibernate.type.SqlTypes; import java.time.Instant; import java.util.UUID;
 @Entity @Table(name="workspace_folders") class WorkspaceFolderEntity {
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user; @Column(nullable=false) private String name;
  @Column(name="created_at",nullable=false) private Instant createdAt; @Column(name="updated_at",nullable=false) private Instant updatedAt;
@@ -11,7 +11,7 @@ import com.personalaios.user.User; import jakarta.persistence.*; import java.tim
  @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="folder_id") private WorkspaceFolderEntity folder;
  @Column(nullable=false) private String title; @Column(nullable=false) private String category; @Column(name="file_name") private String fileName; @Column(name="mime_type") private String mimeType;
  @Column(name="size_bytes") private Long sizeBytes; @Column(name="size_label",nullable=false) private String sizeLabel=""; @Column(name="updated_at_label",nullable=false) private String updatedAtLabel="";
- @Column(nullable=false) private boolean favorite=false; @Column(name="content_state",nullable=false) private String contentState="metadata-only"; @Column(nullable=false) private String summary=""; @Column(name="takeaways_json",columnDefinition="jsonb",nullable=false) private String takeawaysJson="[]";
+ @Column(nullable=false) private boolean favorite=false; @Column(name="content_state",nullable=false) private String contentState="metadata-only"; @Column(nullable=false) private String summary=""; @JdbcTypeCode(SqlTypes.JSON) @Column(name="takeaways_json",columnDefinition="jsonb",nullable=false) private String takeawaysJson="[]";
  @Column(name="created_at",nullable=false) private Instant createdAt; @Column(name="updated_at",nullable=false) private Instant updatedAt;
  @PrePersist void p(){var n=Instant.now(); if(createdAt==null)createdAt=n; if(updatedAt==null)updatedAt=n;} @PreUpdate void u(){updatedAt=Instant.now();}
  public UUID getId(){return id;} public User getUser(){return user;} public void setUser(User u){this.user=u;} public WorkspaceFolderEntity getFolder(){return folder;} public void setFolder(WorkspaceFolderEntity f){this.folder=f;}

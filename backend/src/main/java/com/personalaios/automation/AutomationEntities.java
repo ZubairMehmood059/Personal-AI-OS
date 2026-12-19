@@ -1,9 +1,9 @@
 package com.personalaios.automation;
-import com.personalaios.user.User; import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
+import com.personalaios.user.User; import jakarta.persistence.*; import org.hibernate.annotations.JdbcTypeCode; import org.hibernate.type.SqlTypes; import java.time.Instant; import java.util.UUID;
 @Entity @Table(name="automation_workflows") class AutomationWorkflowEntity {
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user;
  @Column(nullable=false) private String name; @Column(name="trigger_text",nullable=false) private String triggerText; @Column(name="condition_text",nullable=false) private String conditionText="";
- @Column(name="action_text",nullable=false) private String actionText; @Column(nullable=false) private boolean enabled=true; @Column(name="permissions_json",columnDefinition="jsonb",nullable=false) private String permissionsJson="[]"; @Column(name="last_run",nullable=false) private String lastRun="Never";
+ @Column(name="action_text",nullable=false) private String actionText; @Column(nullable=false) private boolean enabled=true; @JdbcTypeCode(SqlTypes.JSON) @Column(name="permissions_json",columnDefinition="jsonb",nullable=false) private String permissionsJson="[]"; @Column(name="last_run",nullable=false) private String lastRun="Never";
  @Column(name="created_at",nullable=false) private Instant createdAt; @Column(name="updated_at",nullable=false) private Instant updatedAt;
  @PrePersist void p(){var n=Instant.now(); if(createdAt==null)createdAt=n; if(updatedAt==null)updatedAt=n;} @PreUpdate void u(){updatedAt=Instant.now();}
  public UUID getId(){return id;} public User getUser(){return user;} public void setUser(User u){this.user=u;} public String getName(){return name;} public void setName(String v){this.name=v;} public String getTriggerText(){return triggerText;} public void setTriggerText(String v){this.triggerText=v;}

@@ -1,5 +1,5 @@
 package com.personalaios.study;
-import com.personalaios.user.User; import jakarta.persistence.*; import java.math.BigDecimal; import java.time.Instant; import java.util.UUID;
+import com.personalaios.user.User; import jakarta.persistence.*; import org.hibernate.annotations.JdbcTypeCode; import org.hibernate.type.SqlTypes; import java.math.BigDecimal; import java.time.Instant; import java.util.UUID;
 @Entity @Table(name="study_courses") class StudyCourse {
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user;
  @Column(nullable=false) private String code; @Column(nullable=false) private String title; @Column(nullable=false) private int credits; @Column(nullable=false) private String grade="";
@@ -15,7 +15,7 @@ import com.personalaios.user.User; import jakarta.persistence.*; import java.mat
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user;
  @Column(nullable=false) private String title; @Column(name="course_code",nullable=false) private String courseCode; @Column(name="due_label",nullable=false) private String dueLabel;
  @Column(nullable=false) private String weight=""; @Column(nullable=false, precision=5,scale=4) private BigDecimal progress=BigDecimal.ZERO;
- @Column(name="checklist_json", columnDefinition="jsonb", nullable=false) private String checklistJson="[]";
+ @JdbcTypeCode(SqlTypes.JSON) @Column(name="checklist_json", columnDefinition="jsonb", nullable=false) private String checklistJson="[]";
  @Column(name="created_at",nullable=false) private Instant createdAt; @Column(name="updated_at",nullable=false) private Instant updatedAt;
  @PrePersist void p(){var n=Instant.now(); if(createdAt==null)createdAt=n; if(updatedAt==null)updatedAt=n;} @PreUpdate void u(){updatedAt=Instant.now();}
  public UUID getId(){return id;} public User getUser(){return user;} public void setUser(User u){this.user=u;} public String getTitle(){return title;} public void setTitle(String v){this.title=v;}

@@ -1,5 +1,5 @@
 package com.personalaios.assistant;
-import com.personalaios.user.User; import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
+import com.personalaios.user.User; import jakarta.persistence.*; import org.hibernate.annotations.JdbcTypeCode; import org.hibernate.type.SqlTypes; import java.time.Instant; import java.util.UUID;
 @Entity @Table(name="assistant_threads") class AssistantThreadEntity {
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user;
  @Column(nullable=false) private String title; @Column(name="updated_label",nullable=false) private String updatedLabel="";
@@ -10,7 +10,7 @@ import com.personalaios.user.User; import jakarta.persistence.*; import java.tim
 @Entity @Table(name="assistant_messages") class AssistantMessageEntity {
  @Id @GeneratedValue private UUID id; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="thread_id",nullable=false) private AssistantThreadEntity thread; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="user_id",nullable=false) private User user;
  @Column(nullable=false) private String role; @Column(nullable=false,columnDefinition="text") private String text; @Column(name="timestamp_label",nullable=false) private String timestampLabel="";
- @Column(name="attachment_json",columnDefinition="jsonb") private String attachmentJson; @Column(name="proposal_json",columnDefinition="jsonb") private String proposalJson; @Column(name="follow_ups_json",columnDefinition="jsonb",nullable=false) private String followUpsJson="[]";
+ @JdbcTypeCode(SqlTypes.JSON) @Column(name="attachment_json",columnDefinition="jsonb") private String attachmentJson; @JdbcTypeCode(SqlTypes.JSON) @Column(name="proposal_json",columnDefinition="jsonb") private String proposalJson; @JdbcTypeCode(SqlTypes.JSON) @Column(name="follow_ups_json",columnDefinition="jsonb",nullable=false) private String followUpsJson="[]";
  @Column(name="created_at",nullable=false) private Instant createdAt;
  @PrePersist void p(){ if(createdAt==null)createdAt=Instant.now(); }
  public UUID getId(){return id;} public AssistantThreadEntity getThread(){return thread;} public void setThread(AssistantThreadEntity v){this.thread=v;} public User getUser(){return user;} public void setUser(User u){this.user=u;}

@@ -4,7 +4,7 @@ import java.util.Map; import java.util.List;
 @Service
 public class AiProviderService {
  private final AppProperties props; private final RestClient rest;
- public AiProviderService(AppProperties props, RestClient.Builder builder){ this.props=props; this.rest=builder.build(); }
+ public AiProviderService(AppProperties props){ this.props=props; this.rest=RestClient.create(); }
  public String generateReply(String prompt){
   if(props.aiProvider()==null || props.aiProvider().isBlank() || props.aiApiKey()==null || props.aiApiKey().isBlank() || props.aiBaseUrl()==null || props.aiBaseUrl().isBlank() || props.aiModel()==null || props.aiModel().isBlank()){
    throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_NOT_CONFIGURED", "AI provider is not configured. Set AI_PROVIDER, AI_API_KEY, AI_BASE_URL, and AI_MODEL. No fake AI response was generated.");
