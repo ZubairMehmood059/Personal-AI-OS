@@ -9,7 +9,7 @@ const queryClient = new QueryClient();
 function HealthCheckScreen() {
   const { data, error, isLoading, refetch } = useQuery({
     queryKey: ['backend-health'],
-    queryFn: fetchBackendHealth,
+    queryFn: ({ signal }) => fetchBackendHealth(signal),
     retry: false,
   });
 

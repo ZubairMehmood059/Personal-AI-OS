@@ -1,17 +1,27 @@
 import { Platform } from 'react-native';
 
+import { apiRequest, publicRequest, refreshSession } from '@/api/client';
+import { getAuthMode, getApiBaseUrl } from '@/api/config';
+import type {
+  AuthResponseDto,
+  AuthUserDto,
+  MessageResponseDto,
+} from '@/api/contracts';
+import { ApiError, isUnauthorizedLike } from '@/api/errors';
 import { DEMO_CREDENTIALS } from '@/lib/validation';
 import { secureStorage, secureStorageKeys } from '@/services/secure-storage';
 
 /**
- * Auth contracts used by the app. "backend" mode calls real /api/v1/auth endpoints.
- * "mock" mode is a local dev-only fallback (no real backend).
+ * Auth contracts used by the app. Backend mode calls the real `/api/v1/auth`
+ * endpoints through the shared API client. Mock mode is an explicit,
+ * developer-only preview and is ignored in production builds.
  */
 
 export interface AuthUser {
   id: string;
   email: string;
   displayName: string;
+  emailVerified?: boolean;
 }
 
 export interface AuthSession {
@@ -38,7 +48,6 @@ export interface LoginRequest {
 }
 
 export interface RefreshRequest {
-  /** Mobile/native only. Web should use HttpOnly cookie via credentials: 'include'. */
   refreshToken?: string;
 }
 
@@ -51,115 +60,168 @@ export interface ResetPasswordRequest {
   newPassword: string;
 }
 
+export interface GoogleSignInRequest {
+  idToken: string;
+}
+
 export interface SessionApi {
   register(input: RegisterRequest): Promise<AuthSessionResult>;
   login(input: LoginRequest): Promise<AuthSessionResult>;
-  refresh(input?: RefreshRequest): Promise<AuthSessionResult>;
+  refresh(): Promise<AuthSessionResult>;
   logout(): Promise<void>;
   forgotPassword(input: ForgotPasswordRequest): Promise<{ message: string }>;
   resetPassword(input: ResetPasswordRequest): Promise<{ message: string }>;
+  googleSignIn(input: GoogleSignInRequest): Promise<AuthSessionResult>;
   me(accessToken: string): Promise<{ user: AuthUser }>;
 }
 
-const DEFAULT_API_BASE = 'http://10.0.2.2:8080/api/v1';
-function getApiBase() {
-  return (process.env.EXPO_PUBLIC_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, '');
-}
-
-async function readErrorMessage(res: Response): Promise<string> {
-  try {
-    const data = await res.json();
-    if (typeof data?.message === 'string' && data.message) return data.message;
-    if (typeof data?.detail === 'string' && data.detail) return data.detail;
-  } catch {}
-  return `Request failed (${res.status})`;
-}
-
-function mapAuthResponse(data: any): AuthSessionResult {
-  const expiresIn = Number(data?.accessTokenExpiresInSeconds ?? 900);
+function mapUser(user: AuthUserDto | null | undefined): AuthUser {
   return {
-    user: {
-      id: String(data?.user?.id ?? ''),
-      email: String(data?.user?.email ?? ''),
-      displayName: String(data?.user?.displayName ?? data?.user?.fullName ?? ''),
-    },
+    id: String(user?.id ?? ''),
+    email: String(user?.email ?? ''),
+    displayName: String(user?.displayName ?? ''),
+    emailVerified: Boolean(user?.emailVerified),
+  };
+}
+
+function mapAuthResponse(data: AuthResponseDto): AuthSessionResult {
+  const expiresIn = Number(data.accessTokenExpiresInSeconds ?? 900);
+  return {
+    user: mapUser(data.user),
     session: {
-      accessToken: String(data?.accessToken ?? ''),
+      accessToken: String(data.accessToken ?? ''),
       expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
     },
   };
 }
 
-export function createBackendSessionApi(): SessionApi {
-  const base = getApiBase();
-  async function post<T>(path: string, body: unknown, token?: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(await readErrorMessage(res));
-    return (await res.json()) as T;
+async function persistRefreshToken(refreshToken: string): Promise<void> {
+  if (refreshToken) {
+    await secureStorage.setItem(secureStorageKeys.refreshToken, refreshToken);
   }
-  async function get<T>(path: string, token: string): Promise<T> {
-    const res = await fetch(`${base}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) throw new Error(await readErrorMessage(res));
-    return (await res.json()) as T;
-  }
+}
 
+export function createBackendSessionApi(): SessionApi {
   return {
     async register(input) {
       if (!input.acceptedTerms) throw new Error('Terms must be accepted.');
-      const data = await post<any>('/auth/register', {
-        email: input.email,
-        password: input.password,
-        fullName: input.displayName,
+      const data = await publicRequest<AuthResponseDto>('/auth/register', {
+        method: 'POST',
+        body: {
+          email: input.email.trim(),
+          password: input.password,
+          fullName: input.displayName.trim(),
+        },
       });
-      if (data?.refreshToken) await secureStorage.setItem(secureStorageKeys.refreshToken, data.refreshToken);
+      if (!data?.accessToken || !data?.refreshToken) {
+        throw new ApiError({
+          status: 500,
+          code: 'INVALID_AUTH_RESPONSE',
+          message: 'The server returned an incomplete auth response.',
+        });
+      }
+      await persistRefreshToken(data.refreshToken);
       return mapAuthResponse(data);
     },
+
     async login(input) {
-      const data = await post<any>('/auth/login', { email: input.email, password: input.password });
-      if (data?.refreshToken) await secureStorage.setItem(secureStorageKeys.refreshToken, data.refreshToken);
+      const data = await publicRequest<AuthResponseDto>('/auth/login', {
+        method: 'POST',
+        body: { email: input.email.trim(), password: input.password },
+      });
+      if (!data?.accessToken || !data?.refreshToken) {
+        throw new ApiError({
+          status: 500,
+          code: 'INVALID_AUTH_RESPONSE',
+          message: 'The server returned an incomplete auth response.',
+        });
+      }
+      await persistRefreshToken(data.refreshToken);
       return mapAuthResponse(data);
     },
+
     async refresh() {
-      const refreshToken = await secureStorage.getItem(secureStorageKeys.refreshToken);
-      if (!refreshToken) throw new Error('No refresh session.');
-      const data = await post<any>('/auth/refresh', { refreshToken });
-      if (data?.refreshToken) await secureStorage.setItem(secureStorageKeys.refreshToken, data.refreshToken);
-      return mapAuthResponse(data);
+      const session = await refreshSession();
+      return {
+        user: mapUser(session.user),
+        session: {
+          accessToken: session.accessToken,
+          expiresAt: new Date(
+            Date.now() + Number(session.accessTokenExpiresInSeconds || 900) * 1000,
+          ).toISOString(),
+        },
+      };
     },
+
     async logout() {
       const refreshToken = await secureStorage.getItem(secureStorageKeys.refreshToken);
       try {
-        if (refreshToken) await post<any>('/auth/logout', { refreshToken });
+        if (!refreshToken) return;
+        try {
+          await apiRequest<MessageResponseDto>('/auth/logout', {
+            method: 'POST',
+            body: { refreshToken },
+            retryOnUnauthorized: false,
+          });
+        } catch (error) {
+          if (!isUnauthorizedLike(error)) throw error;
+          // The access token expired. Rotate once so the logout call can carry
+          // a valid Bearer token, then revoke the newly rotated refresh token.
+          const refreshed = await refreshSession();
+          const latest =
+            (await secureStorage.getItem(secureStorageKeys.refreshToken)) ??
+            refreshed.refreshToken;
+          if (latest) {
+            await apiRequest<MessageResponseDto>('/auth/logout', {
+              method: 'POST',
+              body: { refreshToken: latest },
+              retryOnUnauthorized: false,
+            });
+          }
+        }
       } finally {
         await secureStorage.deleteItem(secureStorageKeys.refreshToken);
       }
     },
+
     async forgotPassword(input) {
-      return post<{ message: string }>('/auth/forgot-password', { email: input.email });
+      return publicRequest<MessageResponseDto>('/auth/forgot-password', {
+        method: 'POST',
+        body: { email: input.email.trim() },
+      });
     },
+
     async resetPassword(input) {
-      return post<{ message: string }>('/auth/reset-password', { token: input.token, newPassword: input.newPassword });
+      return publicRequest<MessageResponseDto>('/auth/reset-password', {
+        method: 'POST',
+        body: { token: input.token, newPassword: input.newPassword },
+      });
     },
+
+    async googleSignIn(input) {
+      const data = await publicRequest<AuthResponseDto>('/auth/google', {
+        method: 'POST',
+        body: { idToken: input.idToken },
+      });
+      await persistRefreshToken(data.refreshToken);
+      return mapAuthResponse(data);
+    },
+
     async me(accessToken) {
-      const user = await get<any>('/users/me', accessToken);
-      return { user: { id: String(user.id), email: String(user.email), displayName: String(user.displayName ?? user.fullName ?? '') } };
+      const user = await apiRequest<AuthUserDto>('/users/me', {
+        method: 'GET',
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        retryOnUnauthorized: false,
+      });
+      return { user: mapUser(user) };
     },
   };
 }
 
 /**
- * DEV-ONLY local mock. Keeps access token in memory and refresh token via the
- * secure-storage abstraction (SecureStore on native, memory-only on web).
- * Never persists sensitive tokens to localStorage/sessionStorage.
+ * DEV-ONLY local mock. Keeps the access token in memory and the refresh token
+ * via the secure-storage abstraction (SecureStore on native, memory-only on
+ * web). Selected only when EXPO_PUBLIC_AUTH_MODE=mock in a dev build.
  */
 export function createMockSessionApi(): SessionApi {
   let currentUser: AuthUser | null = null;
@@ -173,14 +235,13 @@ export function createMockSessionApi(): SessionApi {
     [DEMO_CREDENTIALS.email.toLowerCase(), { displayName: 'Zain Alam', password: DEMO_CREDENTIALS.password }],
   ]);
 
-  const formatDisplayName = (email: string) => {
-    const local = (email.split('@')[0] ?? 'User').replace(/[._-]+/g, ' ').trim();
-    if (!local) return 'Personal AI OS User';
-    return local.split(/\s+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-  };
-
   const ensureSession = (email: string, displayName: string): AuthSessionResult => {
-    currentUser = { id: 'local-user', email: email.trim().toLowerCase(), displayName: displayName.trim() || 'Personal AI OS User' };
+    currentUser = {
+      id: 'local-user',
+      email: email.trim().toLowerCase(),
+      displayName: displayName.trim() || 'Personal AI OS User',
+      emailVerified: false,
+    };
     accessToken = makeToken('access');
     accessExpiresAt = nowPlusMinutes(30);
     return { user: currentUser, session: { accessToken, expiresAt: accessExpiresAt } };
@@ -192,7 +253,10 @@ export function createMockSessionApi(): SessionApi {
       const email = input.email.trim().toLowerCase();
       if (!email || !input.password.trim()) throw new Error('Email and password are required.');
       if (accounts.has(email)) throw new Error('An account with this email already exists. Please sign in.');
-      accounts.set(email, { displayName: input.displayName.trim() || formatDisplayName(email), password: input.password });
+      accounts.set(email, {
+        displayName: input.displayName.trim() || 'Personal AI OS User',
+        password: input.password,
+      });
       const result = ensureSession(email, input.displayName);
       await secureStorage.setItem(secureStorageKeys.refreshToken, makeToken('refresh'));
       return result;
@@ -201,37 +265,51 @@ export function createMockSessionApi(): SessionApi {
       const email = input.email.trim().toLowerCase();
       if (!email || !input.password.trim()) throw new Error('Email and password are required.');
       const account = accounts.get(email);
-      if (account) {
-        if (account.password !== input.password) throw new Error('Incorrect email or password.');
-        const result = ensureSession(email, account.displayName);
-        await secureStorage.setItem(secureStorageKeys.refreshToken, makeToken('refresh'));
-        return result;
+      if (!account || account.password !== input.password) {
+        throw new Error('Incorrect email or password.');
       }
-      if (input.password.length < 8) throw new Error('Incorrect email or password.');
-      const displayName = formatDisplayName(email);
-      accounts.set(email, { displayName, password: input.password });
-      const result = ensureSession(email, displayName);
+      const result = ensureSession(email, account.displayName);
       await secureStorage.setItem(secureStorageKeys.refreshToken, makeToken('refresh'));
       return result;
     },
     async refresh() {
       const refreshToken = await secureStorage.getItem(secureStorageKeys.refreshToken);
       if (!refreshToken) throw new Error('No refresh session.');
-      if (!currentUser) currentUser = { id: 'local-user', email: 'local@personal-ai-os.dev', displayName: 'Personal AI OS User' };
+      if (!currentUser) {
+        currentUser = {
+          id: 'local-user',
+          email: 'local@personal-ai-os.dev',
+          displayName: 'Personal AI OS User',
+          emailVerified: false,
+        };
+      }
       accessToken = makeToken('access');
       accessExpiresAt = nowPlusMinutes(30);
       await secureStorage.setItem(secureStorageKeys.refreshToken, makeToken('refresh'));
       return { user: currentUser, session: { accessToken, expiresAt: accessExpiresAt } };
     },
     async logout() {
-      currentUser = null; accessToken = null; accessExpiresAt = null;
+      currentUser = null;
+      accessToken = null;
+      accessExpiresAt = null;
       await secureStorage.deleteItem(secureStorageKeys.refreshToken);
     },
-    async forgotPassword() { return { message: 'If an account exists, a reset link will be sent.' }; },
+    async forgotPassword() {
+      return { message: 'If an account exists, a reset link will be sent.' };
+    },
     async resetPassword(input) {
-      if (!input.token.trim() || input.newPassword.length < 8) throw new Error('Reset token and a valid new password are required.');
+      if (!input.token.trim() || input.newPassword.length < 8) {
+        throw new Error('Reset token and a valid new password are required.');
+      }
       await secureStorage.deleteItem(secureStorageKeys.refreshToken);
       return { message: 'Password updated. Please sign in.' };
+    },
+    async googleSignIn() {
+      throw new ApiError({
+        status: 503,
+        code: 'GOOGLE_AUTH_NOT_CONFIGURED',
+        message: 'Google Sign-In is not configured in preview mode. Use email and password.',
+      });
     },
     async me(token) {
       if (!token || token !== accessToken || !currentUser) throw new Error('Session is not valid.');
@@ -240,16 +318,17 @@ export function createMockSessionApi(): SessionApi {
   };
 }
 
-export type SessionMode = 'mock' | 'backend';
+export type SessionMode = 'backend' | 'mock';
 
 export function getSessionMode(): SessionMode {
-  return process.env.EXPO_PUBLIC_AUTH_MODE === 'backend' ? 'backend' : 'mock';
+  return getAuthMode();
 }
 
 export const sessionApi: SessionApi =
-  getSessionMode() === 'backend' ? createBackendSessionApi() : createMockSessionApi();
+  getAuthMode() === 'mock' ? createMockSessionApi() : createBackendSessionApi();
 
 export const sessionPlatform = {
   os: Platform.OS,
+  apiBaseUrl: getApiBaseUrl(),
   supportsPersistentSecrets: secureStorage.supportsPersistentSecrets(),
 };

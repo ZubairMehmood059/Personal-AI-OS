@@ -2,6 +2,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { configureAuthBridge } from '@/api/client';
+import { getAuthMode } from '@/api/config';
 import { CANONICAL_PROFILE } from '@/data/mock-data';
 import { secureStorage, secureStorageKeys } from '@/services/secure-storage';
 import {
@@ -67,7 +69,11 @@ export const useAuthStore = create<AuthState>()(
             const refreshToken = await secureStorage.getItem(secureStorageKeys.refreshToken);
             if (!refreshToken) {
               const persisted = get();
-              if (__DEV__ && persisted.devBypass && persisted.user) {
+              if (
+                getAuthMode() === 'mock' &&
+                persisted.devBypass &&
+                persisted.user
+              ) {
                 set({
                   status: 'authenticated',
                   accessToken: 'dev.local.preview',
@@ -86,8 +92,8 @@ export const useAuthStore = create<AuthState>()(
               return;
             }
 
-            // Attempt refresh when a refresh token exists. In S3 this uses the
-            // local mock adapter unless EXPO_PUBLIC_AUTH_MODE=backend.
+            // Attempt refresh when a refresh token exists. Backend mode uses
+            // the shared single-flight refresh in the API client.
             const result = await sessionApi.refresh();
             const persistedUser = get().user;
             const user =
@@ -164,7 +170,9 @@ export const useAuthStore = create<AuthState>()(
             : {},
         ),
       enterDevWorkspace: () => {
-        if (!__DEV__) return;
+        // Interactive bypass is only available in the explicit dev-only mock
+        // preview; it can never create an authenticated session in backend mode.
+        if (getAuthMode() !== 'mock') return;
         const existing = get().user;
         set({
           status: 'authenticated',
@@ -195,6 +203,46 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+// Connect the API client to the auth store so every request can read the
+// in-memory access token and rotate the refresh token through one place.
+configureAuthBridge({
+  getAccessToken: () => useAuthStore.getState().accessToken,
+  getRefreshToken: () => secureStorage.getItem(secureStorageKeys.refreshToken),
+  onSessionRefreshed: async (session) => {
+    await secureStorage.setItem(secureStorageKeys.refreshToken, session.refreshToken);
+    const expiresAt = new Date(
+      Date.now() + Number(session.accessTokenExpiresInSeconds || 900) * 1000,
+    ).toISOString();
+    useAuthStore.setState({
+      status: 'authenticated',
+      devBypass: false,
+      user: {
+        id: String(session.user.id),
+        email: String(session.user.email),
+        displayName: String(session.user.displayName),
+        emailVerified: Boolean(session.user.emailVerified),
+      },
+      accessToken: session.accessToken,
+      accessTokenExpiresAt: expiresAt,
+      error: null,
+    });
+  },
+  onRefreshFailed: async () => {
+    try {
+      await secureStorage.deleteItem(secureStorageKeys.refreshToken);
+    } finally {
+      useAuthStore.setState({
+        status: 'anonymous',
+        devBypass: false,
+        user: null,
+        accessToken: null,
+        accessTokenExpiresAt: null,
+        error: 'Your session has expired. Please sign in again.',
+      });
+    }
+  },
+});
 
 export const useAuthStatus = () => useAuthStore((s) => s.status);
 export const useAuthUser = () => useAuthStore((s) => s.user);
