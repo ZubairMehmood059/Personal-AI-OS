@@ -26,8 +26,12 @@ import {
   GlassSegmentedControl,
   GlassTextField,
   LiquidGlassCard,
+  SkeletonGlassBlock,
 } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
+import { getSessionMode } from '@/services/session';
+import { refreshBackendWorkspace } from '@/repositories/sync-engine';
+import { useSyncStore } from '@/state/sync-store';
 import {
   CAREER,
   type ApplicationItem,
@@ -125,6 +129,21 @@ export function CareerModuleScreen() {
     (s) => s.updateCareerApplicationStatus,
   );
   const deleteCareerApplication = useWorkspaceStore((s) => s.deleteCareerApplication);
+
+  const backendMode = getSessionMode() === 'backend';
+  const syncStatus = useSyncStore((s) => s.status);
+  const syncError = useSyncStore((s) => s.error);
+  const syncHydrated = useSyncStore((s) => s.hydrated);
+  const careerLoading = backendMode && !syncHydrated && syncStatus === 'loading';
+  const [mutationBusy, setMutationBusy] = useState(false);
+  const [mutationMessage, setMutationMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const runMutation = (label: string, work: () => void) => {
+    if (mutationBusy) return;
+    setMutationBusy(true); setMutationMessage(null);
+    try { work(); setMutationMessage({ tone: 'success', text: label }); }
+    catch (error) { setMutationMessage({ tone: 'error', text: error instanceof Error ? error.message : 'The change could not be completed.' }); }
+    finally { setMutationBusy(false); }
+  };
 
   const initialTab: Tab =
     focus === 'skills' || focus === 'projects' || focus === 'jobs' ? focus : 'overview';
@@ -335,8 +354,10 @@ export function CareerModuleScreen() {
       horizon: goalHorizon || 'This year',
       progress: parsed,
     };
-    if (editingGoal) updateCareerGoal(editingGoal.id, payload);
-    else addCareerGoal(payload);
+    runMutation(editingGoal ? 'Goal updated and queued for sync.' : 'Goal saved and queued for sync.', () => {
+      if (editingGoal) updateCareerGoal(editingGoal.id, payload);
+      else addCareerGoal(payload);
+    });
     setGoalSheet(false);
   };
 
@@ -351,8 +372,10 @@ export function CareerModuleScreen() {
       return;
     }
     const payload = { name: skillName, proficiency: parsed };
-    if (editingSkill) updateCareerSkill(editingSkill.id, payload);
-    else addCareerSkill(payload);
+    runMutation(editingSkill ? 'Skill updated and queued for sync.' : 'Skill saved and queued for sync.', () => {
+      if (editingSkill) updateCareerSkill(editingSkill.id, payload);
+      else addCareerSkill(payload);
+    });
     setSkillSheet(false);
   };
 
@@ -361,11 +384,13 @@ export function CareerModuleScreen() {
       setMilestoneError('Milestone title is required.');
       return;
     }
-    if (editingMilestone) {
-      updateCareerMilestone(editingMilestone.id, { title: milestoneTitle });
-    } else {
-      addCareerMilestone({ title: milestoneTitle, done: false });
-    }
+    runMutation(editingMilestone ? 'Milestone updated and queued for sync.' : 'Milestone saved and queued for sync.', () => {
+      if (editingMilestone) {
+        updateCareerMilestone(editingMilestone.id, { title: milestoneTitle });
+      } else {
+        addCareerMilestone({ title: milestoneTitle, done: false });
+      }
+    });
     setMilestoneSheet(false);
   };
 
@@ -379,8 +404,10 @@ export function CareerModuleScreen() {
       summary: projectSummary || 'Portfolio case study in progress.',
       stack: projectStack || 'Stack not specified',
     };
-    if (editingProject) updateCareerProject(editingProject.id, payload);
-    else addCareerProject(payload);
+    runMutation(editingProject ? 'Project updated and queued for sync.' : 'Project saved and queued for sync.', () => {
+      if (editingProject) updateCareerProject(editingProject.id, payload);
+      else addCareerProject(payload);
+    });
     setProjectSheet(false);
   };
 
@@ -400,21 +427,25 @@ export function CareerModuleScreen() {
       nextStep: appNextStep,
       activityDate: appActivityDate,
     };
-    if (editingApp) {
-      updateCareerApplication(editingApp.id, {
-        ...payload,
-        updatedLabel: editingApp.status !== appStatus ? 'Just now' : editingApp.updatedLabel,
-      });
-    } else {
-      addCareerApplication({ ...payload, updatedLabel: 'Just now' });
-    }
+    runMutation(editingApp ? 'Application updated and queued for sync.' : 'Application saved and queued for sync.', () => {
+      if (editingApp) {
+        updateCareerApplication(editingApp.id, {
+          ...payload,
+          updatedLabel: editingApp.status !== appStatus ? 'Just now' : editingApp.updatedLabel,
+        });
+      } else {
+        addCareerApplication({ ...payload, updatedLabel: 'Just now' });
+      }
+    });
     setAppSheet(false);
   };
 
   const saveStatus = () => {
     if (!statusTarget) return;
     if (!STATUS_ORDER.includes(statusDraft)) return;
-    updateCareerApplicationStatus(statusTarget.id, statusDraft);
+    runMutation('Application status updated and queued for sync.', () => {
+      updateCareerApplicationStatus(statusTarget.id, statusDraft);
+    });
     setStatusTarget(null);
   };
 
@@ -511,6 +542,19 @@ export function CareerModuleScreen() {
       ) : null}
 
       <GlassSegmentedControl options={TABS} value={tab} onChange={setTab} />
+      {backendMode ? (
+        <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[type.titleSmall, { color: colors.onSurface }]}>{careerLoading ? 'Loading Career?' : syncStatus === 'syncing' ? 'Syncing Career?' : syncStatus === 'error' ? 'Career sync issue' : 'Backend synced'}</Text>
+              <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>{syncError ?? (syncHydrated ? 'Career data is loaded from the backend.' : 'Fetching your career data from the server.')}</Text>
+            </View>
+            {syncStatus === 'error' ? <GlassOutlinedButton label="Retry" onPress={() => { void refreshBackendWorkspace(); }} /> : null}
+          </View>
+          {careerLoading ? (<View style={{ gap: 8, marginTop: spacing.sm }}><SkeletonGlassBlock height={14} width="92%" /><SkeletonGlassBlock height={14} width="72%" /></View>) : null}
+        </LiquidGlassCard>
+      ) : null}
+      {mutationMessage ? (<LiquidGlassCard padding={spacing.sm} radius={radii.medium}><Text style={[type.bodySmall, { color: mutationMessage.tone === 'error' ? colors.error : colors.success }]}>{mutationMessage.text}</Text></LiquidGlassCard>) : null}
 
       {tab === 'overview' ? (
         <View style={styles.section}>

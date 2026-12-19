@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -6,9 +6,12 @@ import { safeBack } from '@/lib/navigation';
 import { ArrowLeft, Plus, Pencil, Trash2, ChevronDown, ChevronUp, BookOpen, Clock, Play, Pause, RotateCcw, GraduationCap, X, Sparkles } from 'lucide-react-native';
 
 import { CircularProgressRing } from '@/components/charts';
-import { GlassChip, GlassIconButton, GlassPillBadge, GlassProgressBar, GlassSegmentedControl, GlassTextField, LiquidGlassCard, GlassPrimaryButton, GlassOutlinedButton } from '@/components/glass';
+import { GlassChip, GlassIconButton, GlassPillBadge, GlassProgressBar, GlassSegmentedControl, GlassTextField, LiquidGlassCard, GlassPrimaryButton, GlassOutlinedButton, SkeletonGlassBlock } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
 import { type AssignmentItem, type CourseItem, type ExamItem, type StudyBlockItem } from '@/data/mock-data';
+import { getSessionMode } from '@/services/session';
+import { refreshBackendWorkspace } from '@/repositories/sync-engine';
+import { useSyncStore } from '@/state/sync-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -119,10 +122,26 @@ export function StudyModuleScreen() {
   const remainingMs = pomodoroRunning && pomodoroEndMs ? Math.max(0, pomodoroEndMs - now) : pomodoroDurationMin * 60 * 1000;
   useEffect(() => { if (pomodoroRunning && pomodoroEndMs && pomodoroEndMs <= now) { resetPomodoro(25); setTimerNotice('Focus session complete. Take a short break, then start your next block.'); } }, [pomodoroEndMs, pomodoroRunning, now, resetPomodoro]);
 
+  const backendMode = getSessionMode() === 'backend';
+  const syncStatus = useSyncStore((s) => s.status);
+  const syncError = useSyncStore((s) => s.error);
+  const syncHydrated = useSyncStore((s) => s.hydrated);
+  const studyLoading = backendMode && !syncHydrated && syncStatus === 'loading';
+  const [mutationBusy, setMutationBusy] = useState(false);
+  const [mutationMessage, setMutationMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const runMutation = (label: string, work: () => void) => {
+    if (mutationBusy) return;
+    setMutationBusy(true); setMutationMessage(null);
+    try { work(); setMutationMessage({ tone: 'success', text: label }); }
+    catch (error) { setMutationMessage({ tone: 'error', text: error instanceof Error ? error.message : 'The change could not be completed.' }); }
+    finally { setMutationBusy(false); }
+  };
   const openAddBlock = () => { setBlockTitle(''); setBlockCourse(courseParam ?? 'SE-302'); setBlockDay('Today'); setBlockTime('18:00'); setBlockDuration('50'); setBlockError(null); setBlockSheet(true); };
   const saveBlock = () => {
     if (!blockTitle.trim()) { setBlockError('Title is required.'); return; }
-    addStudyBlock({ title: blockTitle, courseCode: blockCourse || 'SE-302', day: blockDay || 'Today', time: blockTime || '18:00', durationMin: Number(blockDuration) || 50, status: 'queued' });
+    runMutation('Study block saved and queued for sync.', () => {
+      addStudyBlock({ title: blockTitle, courseCode: blockCourse || 'SE-302', day: blockDay || 'Today', time: blockTime || '18:00', durationMin: Number(blockDuration) || 50, status: 'queued' });
+    });
     setBlockSheet(false);
   };
 
@@ -133,8 +152,10 @@ export function StudyModuleScreen() {
     if (!courseTitle.trim()) { setCourseError('Course title is required.'); return; }
     const credits = Number(courseCredits); if (!Number.isFinite(credits) || credits <= 0) { setCourseError('Credits must be greater than 0.'); return; }
     const payload = { code: courseCode, title: courseTitle, credits, grade: courseGrade || 'N/A', professor: courseProfessor || 'TBA', schedule: courseSchedule || 'TBA', room: courseRoom || 'TBA' };
-    if (editingCourse) updateStudyCourse(editingCourse.code, { title: payload.title, credits: payload.credits, grade: payload.grade.trim().toUpperCase(), professor: payload.professor, schedule: payload.schedule, room: payload.room });
-    else addStudyCourse(payload);
+    runMutation(editingCourse ? 'Course updated and queued for sync.' : 'Course saved and queued for sync.', () => {
+      if (editingCourse) updateStudyCourse(editingCourse.code, { title: payload.title, credits: payload.credits, grade: payload.grade.trim().toUpperCase(), professor: payload.professor, schedule: payload.schedule, room: payload.room });
+      else addStudyCourse(payload);
+    });
     setCourseSheetOpen(false);
   };
 
@@ -143,8 +164,10 @@ export function StudyModuleScreen() {
   const saveAssignment = () => {
     if (!assignmentTitle.trim()) { setAssignmentError('Title is required.'); return; }
     const progress = Math.max(0, Math.min(100, Number(assignmentProgress))) / 100;
-    const payload = { title: assignmentTitle, courseCode: assignmentCourse || 'COURSE', dueLabel: assignmentDue || 'TBD', weight: assignmentWeight || '—', progress };
-    if (editingAssignment) updateStudyAssignment(editingAssignment.id, payload); else addStudyAssignment(payload);
+    const payload = { title: assignmentTitle, courseCode: assignmentCourse || 'COURSE', dueLabel: assignmentDue || 'TBD', weight: assignmentWeight || 'â€”', progress };
+    runMutation(editingAssignment ? 'Assignment updated and queued for sync.' : 'Assignment saved and queued for sync.', () => {
+      if (editingAssignment) updateStudyAssignment(editingAssignment.id, payload); else addStudyAssignment(payload);
+    });
     setAssignmentSheetOpen(false);
   };
 
@@ -153,16 +176,21 @@ export function StudyModuleScreen() {
   const saveExam = () => {
     if (!examTitle.trim()) { setExamError('Exam title is required.'); return; }
     const payload = { courseCode: examCourse || 'COURSE', title: examTitle, daysAway: Number(examDaysAway)||0, dateLabel: examDateLabel || 'TBD', room: examRoom || 'TBA', readiness: Number(examReadiness)||0 };
-    if (editingExam) updateStudyExam(editingExam.id, payload); else addStudyExam(payload);
+    runMutation(editingExam ? 'Exam updated and queued for sync.' : 'Exam saved and queued for sync.', () => {
+      if (editingExam) updateStudyExam(editingExam.id, payload); else addStudyExam(payload);
+    });
     setExamSheetOpen(false);
   };
 
+
   const confirmDeleteNow = () => {
     if (!confirmDelete) return;
-    if (confirmDelete.kind === 'course') deleteStudyCourse(confirmDelete.id);
-    if (confirmDelete.kind === 'assignment') deleteStudyAssignment(confirmDelete.id);
-    if (confirmDelete.kind === 'exam') deleteStudyExam(confirmDelete.id);
-    if (confirmDelete.kind === 'block') deleteStudyBlock(confirmDelete.id);
+    runMutation('Deleted and queued for sync.', () => {
+      if (confirmDelete.kind === 'course') deleteStudyCourse(confirmDelete.id);
+      if (confirmDelete.kind === 'assignment') deleteStudyAssignment(confirmDelete.id);
+      if (confirmDelete.kind === 'exam') deleteStudyExam(confirmDelete.id);
+      if (confirmDelete.kind === 'block') deleteStudyBlock(confirmDelete.id);
+    });
     setConfirmDelete(null);
   };
 
@@ -174,7 +202,7 @@ export function StudyModuleScreen() {
       <View style={styles.header}>
         <GlassIconButton accessibilityLabel="Go back" onPress={() => safeBack('/(tabs)/modules')} icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M4 · STUDY & EDUCATION</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M4 Â· STUDY & EDUCATION</Text>
           <Text style={[type.headlineLarge, { color: colors.onSurface }]} numberOfLines={1}>Study</Text>
         </View>
         <GlassIconButton accessibilityLabel="Ask AI about study" onPress={() => askAi('Help me plan my study week around exams')} icon={<Sparkles size={18} color={colors.primary} strokeWidth={2} />} />
@@ -183,11 +211,24 @@ export function StudyModuleScreen() {
       {(quick || focus || courseParam) ? (
         <LiquidGlassCard padding={spacing.md} radius={radii.medium} style={{ borderColor: withAlpha(colors.primary, 0.3), backgroundColor: withAlpha(colors.primary, isDark ? 0.12 : 0.05) }}>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>SHORTCUT RECEIVED</Text>
-          <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>{[quick ? `Quick action · ${quick === 'new-study-block' ? 'New study block' : quick}` : null, focus ? `Focus · ${focus}` : null, courseParam ? `Course · ${courseParam}` : null].filter(Boolean).join('  ·  ')}</Text>
+          <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>{[quick ? `Quick action Â· ${quick === 'new-study-block' ? 'New study block' : quick}` : null, focus ? `Focus Â· ${focus}` : null, courseParam ? `Course Â· ${courseParam}` : null].filter(Boolean).join('  Â·  ')}</Text>
         </LiquidGlassCard>
       ) : null}
 
       <GlassSegmentedControl options={TABS} value={tab} onChange={setTab} />
+      {backendMode ? (
+        <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[type.titleSmall, { color: colors.onSurface }]}>{studyLoading ? 'Loading Study?' : syncStatus === 'syncing' ? 'Syncing Study?' : syncStatus === 'error' ? 'Study sync issue' : 'Backend synced'}</Text>
+              <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>{syncError ?? (syncHydrated ? 'Study data is loaded from the backend.' : 'Fetching your study data from the server.')}</Text>
+            </View>
+            {syncStatus === 'error' ? <GlassOutlinedButton label="Retry" onPress={() => { void refreshBackendWorkspace(); }} /> : null}
+          </View>
+          {studyLoading ? (<View style={{ gap: 8, marginTop: spacing.sm }}><SkeletonGlassBlock height={14} width="92%" /><SkeletonGlassBlock height={14} width="72%" /></View>) : null}
+        </LiquidGlassCard>
+      ) : null}
+      {mutationMessage ? (<LiquidGlassCard padding={spacing.sm} radius={radii.medium}><Text style={[type.bodySmall, { color: mutationMessage.tone === 'error' ? colors.error : colors.success }]}>{mutationMessage.text}</Text></LiquidGlassCard>) : null}
 
       {tab === 'overview' ? (
         <View style={styles.section}>
@@ -228,8 +269,8 @@ export function StudyModuleScreen() {
               {exams.map((exam) => (
                 <View key={exam.id} style={[styles.examRow, { borderColor: colors.borderSubtle }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{exam.courseCode} · {exam.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{exam.dateLabel} · {exam.room}</Text>
+                    <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{exam.courseCode} Â· {exam.title}</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{exam.dateLabel} Â· {exam.room}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={[styles.days, { color: colors.primary }]}>{exam.daysAway}d</Text>
@@ -247,7 +288,7 @@ export function StudyModuleScreen() {
             </View>
             <View style={{ gap: spacing.xs }}>
               {courses.slice(0,2).map((c) => (
-                <Text key={c.code} style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.code} · {c.title} · {c.grade}</Text>
+                <Text key={c.code} style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.code} Â· {c.title} Â· {c.grade}</Text>
               ))}
             </View>
           </LiquidGlassCard>
@@ -279,8 +320,8 @@ export function StudyModuleScreen() {
                   <View style={styles.courseRow}>
                     <View style={[styles.courseIcon, { backgroundColor: withAlpha(colors.primary, isDark ? 0.18 : 0.1) }]}><BookOpen size={16} color={colors.primary} strokeWidth={2} /></View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{c.code} · {c.title}</Text>
-                      <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.credits} credits · {c.schedule} · {c.room}</Text>
+                      <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{c.code} Â· {c.title}</Text>
+                      <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.credits} credits Â· {c.schedule} Â· {c.room}</Text>
                       <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.professor}</Text>
                     </View>
                     <GlassPillBadge label={c.grade} tone={c.grade.startsWith('A') ? 'success' : 'warning'} />
@@ -313,7 +354,7 @@ export function StudyModuleScreen() {
                     <Pressable accessibilityRole="button" accessibilityLabel={`Toggle ${a.title}`} onPress={() => setExpanded((p) => ({ ...p, [a.id]: !p[a.id] }))} style={styles.assignmentHead}>
                       <View style={{ flex: 1 }}>
                         <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{a.title}</Text>
-                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{a.courseCode} · {a.dueLabel} · {a.weight}</Text>
+                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{a.courseCode} Â· {a.dueLabel} Â· {a.weight}</Text>
                       </View>
                       <View style={{ alignItems: 'center', gap: 6 }}>
                         <Text style={[type.labelSmall, { color: colors.primary }]}>{Math.round(a.progress * 100)}%</Text>
@@ -328,7 +369,7 @@ export function StudyModuleScreen() {
                         {a.checklist.map((item) => (
                           <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} accessibilityLabel={item.label} onPress={() => toggleAssignmentChecklist(a.id, item.id)} style={styles.checkRow}>
                             <View style={[styles.checkBox, { borderColor: item.done ? colors.success : colors.borderSubtle, backgroundColor: item.done ? withAlpha(colors.success, 0.18) : 'transparent' }]}>
-                              {item.done ? <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>✓</Text> : null}
+                              {item.done ? <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>âœ“</Text> : null}
                             </View>
                             <Text style={[type.bodyMedium, { color: colors.onSurface, textDecorationLine: item.done ? 'line-through' : 'none', opacity: item.done ? 0.65 : 1, flex: 1 }]}>{item.label}</Text>
                           </Pressable>
@@ -391,7 +432,7 @@ export function StudyModuleScreen() {
                   <Clock size={16} color={colors.primary} strokeWidth={2} />
                   <View style={{ flex: 1 }}>
                     <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{b.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{b.courseCode} · {b.day} {b.time} · {b.durationMin} min</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{b.courseCode} Â· {b.day} {b.time} Â· {b.durationMin} min</Text>
                   </View>
                   <GlassPillBadge label={b.status} tone={b.status === 'completed' ? 'success' : 'default'} />
                   <GlassIconButton accessibilityLabel={`Delete ${b.title}`} size={32} onPress={() => setConfirmDelete({ kind:'block', id:b.id, label:b.title })} icon={<Trash2 size={14} color={colors.error} strokeWidth={2} />} />
@@ -408,7 +449,7 @@ export function StudyModuleScreen() {
         <GlassTextField label="Credits" value={courseCredits} onChangeText={setCourseCredits} placeholder="3" keyboardType="decimal-pad" />
         <GlassTextField label="Grade (A, A-, B+...)" value={courseGrade} onChangeText={setCourseGrade} placeholder="A" />
         <GlassTextField label="Professor" value={courseProfessor} onChangeText={setCourseProfessor} placeholder="Dr. Name" />
-        <GlassTextField label="Schedule" value={courseSchedule} onChangeText={setCourseSchedule} placeholder="Mon/Wed • 10:00 AM" />
+        <GlassTextField label="Schedule" value={courseSchedule} onChangeText={setCourseSchedule} placeholder="Mon/Wed â€¢ 10:00 AM" />
         <GlassTextField label="Room" value={courseRoom} onChangeText={setCourseRoom} placeholder="Eng-204" />
         {courseError ? <Text style={[type.bodySmall, { color: colors.error }]}>{courseError}</Text> : null}
       </FormSheet>
@@ -416,7 +457,7 @@ export function StudyModuleScreen() {
       <FormSheet visible={assignmentSheetOpen} title={editingAssignment ? 'Edit assignment' : 'Add assignment'} onClose={() => setAssignmentSheetOpen(false)} onSave={saveAssignment} saveLabel={editingAssignment ? 'Save' : 'Add'}>
         <GlassTextField label="Title" value={assignmentTitle} onChangeText={setAssignmentTitle} placeholder="Assignment title" />
         <GlassTextField label="Course code" value={assignmentCourse} onChangeText={setAssignmentCourse} placeholder="SE-302" />
-        <GlassTextField label="Due label" value={assignmentDue} onChangeText={setAssignmentDue} placeholder="Today • 14:00" />
+        <GlassTextField label="Due label" value={assignmentDue} onChangeText={setAssignmentDue} placeholder="Today â€¢ 14:00" />
         <GlassTextField label="Weight" value={assignmentWeight} onChangeText={setAssignmentWeight} placeholder="15%" />
         <GlassTextField label="Progress (0-100)" value={assignmentProgress} onChangeText={setAssignmentProgress} placeholder="0" keyboardType="decimal-pad" />
         {assignmentError ? <Text style={[type.bodySmall, { color: colors.error }]}>{assignmentError}</Text> : null}
@@ -426,7 +467,7 @@ export function StudyModuleScreen() {
         <GlassTextField label="Course code" value={examCourse} onChangeText={setExamCourse} placeholder="CS-401" />
         <GlassTextField label="Exam title" value={examTitle} onChangeText={setExamTitle} placeholder="Applied Machine Learning Final" />
         <GlassTextField label="Days away" value={examDaysAway} onChangeText={setExamDaysAway} placeholder="13" keyboardType="decimal-pad" />
-        <GlassTextField label="Date label" value={examDateLabel} onChangeText={setExamDateLabel} placeholder="Dec 28 • 09:00" />
+        <GlassTextField label="Date label" value={examDateLabel} onChangeText={setExamDateLabel} placeholder="Dec 28 â€¢ 09:00" />
         <GlassTextField label="Room" value={examRoom} onChangeText={setExamRoom} placeholder="CS-108" />
         <GlassTextField label="Readiness (0-100)" value={examReadiness} onChangeText={setExamReadiness} placeholder="72" keyboardType="decimal-pad" />
         {examError ? <Text style={[type.bodySmall, { color: colors.error }]}>{examError}</Text> : null}
@@ -450,7 +491,7 @@ export function StudyModuleScreen() {
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
             </View>
             <View style={styles.sheetContent}>
-              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete “{confirmDelete?.label}”? This action can’t be undone.</Text>
+              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete â€œ{confirmDelete?.label}â€? This action canâ€™t be undone.</Text>
               <View style={styles.sheetActions}>
                 <GlassOutlinedButton label="Cancel" onPress={() => setConfirmDelete(null)} />
                 <GlassPrimaryButton label="Delete" onPress={confirmDeleteNow} />
@@ -513,3 +554,4 @@ const styles = StyleSheet.create({
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },
 });
+
