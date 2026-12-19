@@ -415,8 +415,8 @@ export function ProductivityModuleScreen() {
               </View>
               <GlassPrimaryButton label="Add" onPress={() => openEntry('productivityRoutines', null)} />
             </View>
-            <Text style={[type.labelSmall, { color: colors.mutedText, marginBottom: spacing.sm }]}>Routine completion streaks are stored on this device and are not synced by the backend.</Text>
             <View style={{ gap: spacing.sm }}>
+              <Text style={[type.labelSmall, { color: colors.mutedText }]}>Routine completion streaks are stored on this device and are not synced by the backend.</Text>
               {routines.length === 0 ? <Text style={[type.bodySmall, { color: colors.mutedText }]}>No routines yet.</Text> : null}
               {routines.map((r) => {
                 const prog = routineProgress[r.id];
