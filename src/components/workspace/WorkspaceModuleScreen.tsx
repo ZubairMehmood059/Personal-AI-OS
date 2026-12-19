@@ -53,6 +53,10 @@ import {
 } from '@/state/workspace-store';
 import { fontFamily, layout, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
+import { getSessionMode } from '@/services/session';
+import { refreshBackendWorkspace } from '@/repositories/sync-engine';
+import { useSyncStore } from '@/state/sync-store';
+import { SkeletonGlassBlock } from '@/components/glass';
 
 type WorkspaceTab = 'overview' | 'explorer' | 'favorites' | 'recent';
 type CategoryFilter = 'ALL' | DocumentCategory;
@@ -114,6 +118,11 @@ export function WorkspaceModuleScreen() {
   const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [folderFilter, setFolderFilter] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ text: string; tone: BannerTone } | null>(null);
+  const backendMode = getSessionMode() === 'backend';
+  const syncStatus = useSyncStore((st) => st.status);
+  const syncError = useSyncStore((st) => st.error);
+  const syncHydrated = useSyncStore((st) => st.hydrated);
+  const workspaceLoading = backendMode && !syncHydrated && syncStatus === 'loading';
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -569,6 +578,18 @@ export function WorkspaceModuleScreen() {
         />
       </View>
 
+      {backendMode ? (
+        <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[type.titleSmall, { color: colors.onSurface }]}>{workspaceLoading ? 'Loading workspace?' : syncStatus === 'syncing' ? 'Syncing workspace?' : syncStatus === 'error' ? 'Workspace sync issue' : 'Backend synced'}</Text>
+              <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>{syncError ?? (syncHydrated ? 'Folders and document metadata are loaded from the backend.' : 'Fetching your workspace data from the server.')}</Text>
+            </View>
+            {syncStatus === 'error' ? <GlassOutlinedButton label="Retry" onPress={() => { void refreshBackendWorkspace(); }} /> : null}
+          </View>
+          {workspaceLoading ? (<View style={{ gap: 8, marginTop: spacing.sm }}><SkeletonGlassBlock height={14} width="92%" /><SkeletonGlassBlock height={14} width="72%" /></View>) : null}
+        </LiquidGlassCard>
+      ) : null}
       {banner ? (
         <View
           style={[

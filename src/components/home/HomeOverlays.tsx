@@ -37,6 +37,8 @@ import {
 } from '@/state/workspace-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
+import { getSessionMode } from '@/services/session';
+import { useSyncStore } from '@/state/sync-store';
 
 export interface HomeOverlayProps {
   visible: boolean;
@@ -74,6 +76,9 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
   const automationWorkflows = useWorkspaceStore((state) => state.automationWorkflows);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SearchModuleFilter>('all');
+  const backendMode = getSessionMode() === 'backend';
+  const searchSyncStatus = useSyncStore((st) => st.status);
+  const searchHydrated = useSyncStore((st) => st.hydrated);
 
   useEffect(() => {
     if (visible) {
@@ -269,7 +274,9 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
                     ]}
                   >
                     <Text style={[type.titleSmall, { color: colors.onSurface }]}>
-                      No matches for “{query.trim()}”
+                      {backendMode && !searchHydrated && (searchSyncStatus === 'loading' || searchSyncStatus === 'syncing')
+                        ? 'Syncing your data from the backend. Search will include records as they load.'
+                        : `No matches for “${query.trim()}”`}
                     </Text>
                     <Text style={[type.bodySmall, { color: colors.mutedText }]}>
                       Try a different keyword, or switch the module filter to “All”.
