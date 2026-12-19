@@ -41,6 +41,7 @@ import {
   LiquidGlassCard,
   GlassPrimaryButton,
   GlassOutlinedButton,
+  SkeletonGlassBlock,
 } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
 import {
@@ -50,6 +51,9 @@ import {
   type FinanceTransaction,
   type TransactionType,
 } from '@/data/mock-data';
+import { getSessionMode } from '@/services/session';
+import { refreshBackendWorkspace } from '@/repositories/sync-engine';
+import { useSyncStore } from '@/state/sync-store';
 import { getFinanceTotals, useWorkspaceStore } from '@/state/workspace-store';
 import { fontFamily, layout, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -128,6 +132,31 @@ export function FinanceModuleScreen() {
     [accounts, budgets, transactions],
   );
 
+  const backendMode = getSessionMode() === 'backend';
+  const syncStatus = useSyncStore((s) => s.status);
+  const syncError = useSyncStore((s) => s.error);
+  const syncHydrated = useSyncStore((s) => s.hydrated);
+  const financeLoading = backendMode && !syncHydrated && syncStatus === 'loading';
+  const [mutationBusy, setMutationBusy] = useState(false);
+  const [mutationMessage, setMutationMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const runMutation = (label: string, work: () => void) => {
+    if (mutationBusy) return;
+    setMutationBusy(true);
+    setMutationMessage(null);
+    try {
+      work();
+      setMutationMessage({ tone: 'success', text: label });
+    } catch (error) {
+      setMutationMessage({
+        tone: 'error',
+        text: error instanceof Error ? error.message : 'The finance change could not be completed.',
+      });
+    } finally {
+      setMutationBusy(false);
+    }
+  };
+
   const [tab, setTab] = useState<FinanceTab>('overview');
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<TransactionType | 'all'>('all');
@@ -201,8 +230,10 @@ export function FinanceModuleScreen() {
     if (amount <= 0) { setTxError('Amount must be greater than 0.'); return; }
     if (!txCategory.trim()) { setTxError('Category is required.'); return; }
     const payload = { title: txTitle, amount, category: txCategory, type: txType, dateLabel: txDate || 'Today' };
-    if (editingTx) updateFinanceTransaction(editingTx.id, payload);
-    else addFinanceTransaction(payload);
+    runMutation(editingTx ? 'Transaction updated and queued for sync.' : 'Transaction saved and queued for sync.', () => {
+      if (editingTx) updateFinanceTransaction(editingTx.id, payload);
+      else addFinanceTransaction(payload);
+    });
     setTxSheetOpen(false);
   };
 
@@ -229,9 +260,12 @@ export function FinanceModuleScreen() {
     const spent = parseAmount(budgetSpent);
     if (!budgetCategory.trim()) { setBudgetError('Category is required.'); return; }
     if (limit <= 0) { setBudgetError('Limit must be greater than 0.'); return; }
-    const patch = { category: budgetCategory, spent, limit };
-    if (editingBudget) updateFinanceBudget(editingBudget.id, patch);
-    else addFinanceBudget(patch);
+    if (!Number.isFinite(limit) || !Number.isFinite(spent) || spent < 0) { setBudgetError('Enter valid budget amounts.'); return; }
+    const patch = { category: budgetCategory.trim(), spent, limit };
+    runMutation(editingBudget ? 'Budget updated and queued for sync.' : 'Budget saved and queued for sync.', () => {
+      if (editingBudget) updateFinanceBudget(editingBudget.id, patch);
+      else addFinanceBudget(patch);
+    });
     setBudgetSheetOpen(false);
   };
 
@@ -258,9 +292,12 @@ export function FinanceModuleScreen() {
     const saved = parseAmount(goalSaved);
     if (!goalName.trim()) { setGoalError('Goal name is required.'); return; }
     if (target <= 0) { setGoalError('Target must be greater than 0.'); return; }
-    const patch = { name: goalName, saved, target };
-    if (editingGoal) updateFinanceGoal(editingGoal.id, patch);
-    else addFinanceGoal(patch);
+    if (!Number.isFinite(target) || !Number.isFinite(saved) || saved < 0) { setGoalError('Enter valid goal amounts.'); return; }
+    const patch = { name: goalName.trim(), saved, target };
+    runMutation(editingGoal ? 'Goal updated and queued for sync.' : 'Goal saved and queued for sync.', () => {
+      if (editingGoal) updateFinanceGoal(editingGoal.id, patch);
+      else addFinanceGoal(patch);
+    });
     setGoalSheetOpen(false);
   };
 
@@ -268,18 +305,27 @@ export function FinanceModuleScreen() {
   const openEditAccount = (a: { id:string; name:string; kind:'checking'|'savings'; balance:number }) => { setEditingAccount(a); setAccountName(a.name); setAccountKind(a.kind); setAccountBalance(String(a.balance)); setAccountError(null); setAccountSheetOpen(true); };
   const saveAccount = () => {
     if (!accountName.trim()) { setAccountError('Account name is required.'); return; }
-    const balance = parseAmount(accountBalance);
     if (accountBalance.trim() !== '' && !Number.isFinite(Number(accountBalance.replace(/[^0-9.-]/g,'')))) { setAccountError('Balance must be a valid number.'); return; }
-    const payload = { name: accountName.trim(), kind: accountKind, balance: Number(accountBalance.replace(/[^0-9.-]/g,'')) || 0 };
-    if (editingAccount) updateFinanceAccount(editingAccount.id, payload); else addFinanceAccount(payload);
+    const balance = Number(accountBalance.replace(/[^0-9.-]/g,'')) || 0;
+    const payload = { name: accountName.trim(), kind: accountKind, balance };
+    runMutation(editingAccount ? 'Account updated and queued for sync.' : 'Account saved and queued for sync.', () => {
+      if (editingAccount) updateFinanceAccount(editingAccount.id, payload); else addFinanceAccount(payload);
+    });
     setAccountSheetOpen(false);
   };
   const confirmDeleteNow = () => {
     if (!confirmDelete) return;
-    if (confirmDelete.kind === 'account') { const r = deleteFinanceAccount(confirmDelete.id); if (!r.ok) { setAccountError(r.message ?? 'Could not delete account.'); setConfirmDelete(null); setAccountSheetOpen(true); return; } }
-    if (confirmDelete.kind === 'transaction') deleteFinanceTransaction(confirmDelete.id);
-    if (confirmDelete.kind === 'budget') deleteFinanceBudget(confirmDelete.id);
-    if (confirmDelete.kind === 'goal') deleteFinanceGoal(confirmDelete.id);
+    const target = confirmDelete;
+    const label = `${target.kind.charAt(0).toUpperCase()}${target.kind.slice(1)} deleted and queued for sync.`;
+    runMutation(label, () => {
+      if (target.kind === 'account') {
+        const r = deleteFinanceAccount(target.id);
+        if (!r.ok) throw new Error(r.message ?? 'Could not delete account.');
+      }
+      if (target.kind === 'transaction') deleteFinanceTransaction(target.id);
+      if (target.kind === 'budget') deleteFinanceBudget(target.id);
+      if (target.kind === 'goal') deleteFinanceGoal(target.id);
+    });
     setConfirmDelete(null);
   };
 
@@ -371,6 +417,39 @@ export function FinanceModuleScreen() {
         onChange={setTab}
       />
 
+      {backendMode ? (
+        <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
+          <View style={styles.syncRow}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                {financeLoading ? 'Loading finance data…' : syncStatus === 'syncing' ? 'Syncing finance changes…' : syncStatus === 'error' ? 'Finance sync issue' : 'Backend synced'}
+              </Text>
+              <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>
+                {syncError ?? (syncHydrated ? 'Your finance data is loaded from the backend.' : 'Fetching your accounts, transactions, budgets, and goals.')}
+              </Text>
+            </View>
+            {syncStatus === 'error' ? (
+              <GlassOutlinedButton label="Retry" onPress={() => { void refreshBackendWorkspace(); }} />
+            ) : null}
+          </View>
+          {financeLoading ? (
+            <View style={{ gap: 8, marginTop: spacing.sm }}>
+              <SkeletonGlassBlock height={14} width="92%" />
+              <SkeletonGlassBlock height={14} width="76%" />
+              <SkeletonGlassBlock height={14} width="58%" />
+            </View>
+          ) : null}
+        </LiquidGlassCard>
+      ) : null}
+
+      {mutationMessage ? (
+        <LiquidGlassCard padding={spacing.sm} radius={radii.medium}>
+          <Text style={[type.bodySmall, { color: mutationMessage.tone === 'error' ? colors.error : colors.success }]}>
+            {mutationMessage.text}
+          </Text>
+        </LiquidGlassCard>
+      ) : null}
+
       {tab === 'overview' ? (
         <View style={styles.section}>
           <LiquidGlassCard padding={spacing.lg}>
@@ -400,7 +479,14 @@ export function FinanceModuleScreen() {
             <GlassChip label="Add" selected={false} onPress={openNewAccount} />
           </View>
           <View style={[styles.cardRow, stackCards && styles.cardRowStack]}>
-            {accounts.map((account) => (
+            {accounts.length === 0 ? (
+              <LiquidGlassCard padding={spacing.lg} radius={radii.medium} style={{ flex: 1 }}>
+                <Text style={[type.titleSmall, { color: colors.onSurface }]}>No accounts yet</Text>
+                <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: 4 }]}>
+                  Add an account to track balances. Fresh backend accounts start empty.
+                </Text>
+              </LiquidGlassCard>
+            ) : accounts.map((account) => (
               <LiquidGlassCard
                 key={account.id}
                 padding={spacing.md}
@@ -487,6 +573,9 @@ export function FinanceModuleScreen() {
               {(activeCategory ? filteredTransactions : transactions).slice(0, 4).map((tx) => (
                 <TransactionRow key={tx.id} tx={tx} onPress={() => { setTab('history'); openEditTx(tx); }} />
               ))}
+              {(activeCategory ? filteredTransactions : transactions).length === 0 ? (
+                <Text style={[type.bodySmall, { color: colors.mutedText }]}>No transactions yet. Add one to start tracking cash flow.</Text>
+              ) : null}
             </View>
           </LiquidGlassCard>
         </View>
@@ -537,7 +626,7 @@ export function FinanceModuleScreen() {
               </LiquidGlassCard>
             ))}
             {filteredTransactions.length === 0 ? (
-              <LiquidGlassCard padding={spacing.lg}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>No transactions match this filter.</Text></LiquidGlassCard>
+              <LiquidGlassCard padding={spacing.lg}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>{transactions.length === 0 ? 'No transactions yet. Add your first transaction to see real history here.' : 'No transactions match this filter.'}</Text></LiquidGlassCard>
             ) : null}
           </View>
         </View>
@@ -559,7 +648,9 @@ export function FinanceModuleScreen() {
           </LiquidGlassCard>
 
           <View style={{ gap: spacing.sm }}>
-            {budgets.map((b) => {
+            {budgets.length === 0 ? (
+              <LiquidGlassCard padding={spacing.lg}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>No budgets yet. Create a budget to track spending limits.</Text></LiquidGlassCard>
+            ) : budgets.map((b) => {
               const ratio = b.limit > 0 ? b.spent / b.limit : 0;
               const over = ratio >= 1;
               const warn = ratio >= 0.9;
@@ -862,6 +953,7 @@ const styles = StyleSheet.create({
   accountActions: { flexDirection: 'row', alignItems: 'center', marginRight: -4 },
   accountValue: { fontFamily: fontFamily.semibold, fontSize: 24, lineHeight: 30, marginTop: 2, marginBottom: 2 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   donutWrap: { alignItems: 'center', marginVertical: spacing.sm },
   legendWrap: { gap: spacing.xs, marginTop: spacing.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
