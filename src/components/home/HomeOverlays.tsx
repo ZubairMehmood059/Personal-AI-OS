@@ -16,25 +16,30 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  Undo2,
   X,
 } from 'lucide-react-native';
 
 import {
   GlassChip,
   GlassIconButton,
-  GlassPillBadge,
   GlassSearchField,
   LiquidGlassCard,
 } from '@/components/glass';
+import { getErrorMessage } from '@/api/errors';
 import { MODULE_BY_ID, MODULE_ORDER, MODULES } from '@/data/mock-data';
 import { buildSearchEntries, SEARCH_MODULE_FILTERS, type SearchModuleFilter } from '@/lib/search';
 import {
-  getActiveNotifications,
+  getActiveNotificationRecords,
   getUnreadNotificationCount,
-  isNotificationUnread,
-  useWorkspaceStore,
-} from '@/state/workspace-store';
+  getUnreadNotificationRecords,
+  summarizeMarkReadBatch,
+  type NotificationRecord,
+} from '@/repositories/activity-repository';
+import {
+  useNotificationActions,
+  useNotificationsQuery,
+} from '@/hooks/use-activity-data';
+import { useWorkspaceStore } from '@/state/workspace-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getSessionMode } from '@/services/session';
@@ -345,71 +350,142 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
 }
 
 /**
- * Notifications sheet opened from the Home bell. Unread state and "mark all
- * read" persist locally through the workspace store.
+ * Notifications sheet opened from the Home bell. Reads backend notifications
+ * through the shared React Query cache and writes read/dismiss changes back to
+ * the backend. No local notification source is used.
  */
 export function HomeNotificationsOverlay({ visible, onClose }: HomeOverlayProps) {
   const { colors, glass, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const readIds = useWorkspaceStore((state) => state.readNotificationIds);
-  const dismissedIds = useWorkspaceStore((state) => state.dismissedNotificationIds);
-  const markNotificationRead = useWorkspaceStore((state) => state.markNotificationRead);
-  const markAllNotificationsRead = useWorkspaceStore((state) => state.markAllNotificationsRead);
-  const dismissNotification = useWorkspaceStore((state) => state.dismissNotification);
-  const restoreNotification = useWorkspaceStore((state) => state.restoreNotification);
-
-  const [dismissedNotice, setDismissedNotice] = useState<{ id: string; title: string } | null>(
-    null,
+  const notificationsQuery = useNotificationsQuery();
+  const notificationActions = useNotificationActions();
+  const notifications = useMemo(
+    () => notificationsQuery.data ?? [],
+    [notificationsQuery.data],
   );
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeNotifications = useMemo(
+    () => getActiveNotificationRecords(notifications),
+    [notifications],
+  );
+  const unreadCount = useMemo(() => getUnreadNotificationCount(notifications), [notifications]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    kind: 'partial' | 'error';
+    message: string;
+    retryUnread: boolean;
+  } | null>(null);
+  const mutationInFlight = useRef(false);
+  const mounted = useRef(true);
 
-  const unreadCount = getUnreadNotificationCount(readIds, dismissedIds);
-  const notifications = getActiveNotifications(dismissedIds);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) return;
-    setDismissedNotice(null);
-    if (dismissTimerRef.current) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
-    }
+    setFeedback(null);
   }, [visible]);
 
-  useEffect(
-    () => () => {
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-    },
-    [],
-  );
+  const loadErrorMessage = notificationsQuery.error
+    ? getErrorMessage(notificationsQuery.error, 'Unable to load notifications.')
+    : null;
 
-  const openNotification = (id: string, route: string) => {
-    markNotificationRead(id);
+  const openNotification = async (notification: NotificationRecord) => {
+    if (mutationInFlight.current) return;
+    if (!notification.read) {
+      mutationInFlight.current = true;
+      setBusyId(notification.id);
+      setFeedback(null);
+      try {
+        await notificationActions.markRead(notification.id, true);
+      } catch (e) {
+        if (mounted.current) {
+          setFeedback({
+            kind: 'error',
+            message: getErrorMessage(e, 'Unable to update notification.'),
+            retryUnread: false,
+          });
+        }
+        mutationInFlight.current = false;
+        if (mounted.current) setBusyId(null);
+        return;
+      }
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
+    }
     onClose();
-    router.push(route);
+    router.push((notification.route || '/activity') as any);
   };
 
-  const handleDismiss = useCallback(
-    (notification: { id: string; title: string }) => {
-      dismissNotification(notification.id);
-      setDismissedNotice({ id: notification.id, title: notification.title });
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = setTimeout(() => {
-        setDismissedNotice(null);
-        dismissTimerRef.current = null;
-      }, 5000);
-    },
-    [dismissNotification],
-  );
-
-  const handleUndoDismiss = useCallback(() => {
-    if (!dismissedNotice) return;
-    restoreNotification(dismissedNotice.id);
-    setDismissedNotice(null);
-    if (dismissTimerRef.current) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
+  const handleDismiss = async (notification: NotificationRecord) => {
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setBusyId(notification.id);
+    setFeedback(null);
+    try {
+      await notificationActions.dismiss(notification.id);
+      if (mounted.current) setFeedback(null);
+    } catch (e) {
+      if (mounted.current) {
+        setFeedback({
+          kind: 'error',
+          message: getErrorMessage(e, 'Unable to dismiss notification.'),
+          retryUnread: false,
+        });
+      }
+    } finally {
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
     }
-  }, [dismissedNotice, restoreNotification]);
+  };
+
+  const handleMarkAllRead = async () => {
+    if (mutationInFlight.current) return;
+    const unreadIds = getUnreadNotificationRecords(notificationsQuery.data ?? []).map(
+      (notification) => notification.id,
+    );
+    if (unreadIds.length === 0) {
+      setFeedback(null);
+      return;
+    }
+    mutationInFlight.current = true;
+    setBusyId('all');
+    setFeedback(null);
+    try {
+      const outcome = await notificationActions.markAllRead(unreadIds);
+      const summary = summarizeMarkReadBatch(outcome);
+      if (mounted.current) {
+        if (summary.kind === 'success') {
+          setFeedback(null);
+        } else {
+          setFeedback({
+            kind: summary.kind === 'partial' ? 'partial' : 'error',
+            message: summary.message ?? 'Unable to mark notifications as read.',
+            retryUnread: true,
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted.current) {
+        setFeedback({
+          kind: 'error',
+          message: getErrorMessage(e, 'Unable to mark notifications as read.'),
+          retryUnread: true,
+        });
+      }
+    } finally {
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
+    }
+  };
+
+  const feedbackMessage = feedback?.message ?? loadErrorMessage;
+  const feedbackKind = feedback?.kind ?? 'error';
+  const retryUnread = Boolean(feedback?.retryUnread && unreadCount > 0);
+  const showLoadRetry = Boolean(loadErrorMessage && !feedback);
 
   return (
     <Modal
@@ -450,7 +526,11 @@ export function HomeNotificationsOverlay({ visible, onClose }: HomeOverlayProps)
                 <View style={styles.overlayTitle}>
                   <Text style={[styles.eyebrow, { color: colors.primary }]}>NOTIFICATIONS</Text>
                   <Text style={[type.titleLarge, { color: colors.onSurface }]}>
-                    {unreadCount > 0 ? `${unreadCount} new alert${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+                    {notificationsQuery.isLoading
+                      ? 'Loading notifications'
+                      : unreadCount > 0
+                        ? `${unreadCount} new alert${unreadCount === 1 ? '' : 's'}`
+                        : 'All caught up'}
                   </Text>
                 </View>
                 <GlassIconButton
@@ -463,54 +543,81 @@ export function HomeNotificationsOverlay({ visible, onClose }: HomeOverlayProps)
 
               <View style={styles.notifMetaRow}>
                 <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                  {notifications.length} alert{notifications.length === 1 ? '' : 's'} · proactive
-                  briefing
+                  {activeNotifications.length} alert{activeNotifications.length === 1 ? '' : 's'} ·
+                  backend notifications
                 </Text>
                 <Pressable
-                  onPress={markAllNotificationsRead}
-                  disabled={unreadCount === 0}
+                  onPress={() => { void handleMarkAllRead(); }}
+                  disabled={busyId !== null || unreadCount === 0}
                   accessibilityRole="button"
-                  accessibilityLabel="Mark all notifications read"
-                  accessibilityState={{ disabled: unreadCount === 0 }}
+                  accessibilityLabel={
+                    retryUnread ? 'Retry remaining unread notifications' : 'Mark all notifications read'
+                  }
+                  accessibilityState={{ disabled: busyId !== null || unreadCount === 0 }}
                   style={({ pressed }) => [
                     styles.notifTextButton,
                     pressed && { opacity: 0.65 },
-                    unreadCount === 0 && { opacity: 0.4 },
+                    (unreadCount === 0 || busyId !== null) && { opacity: 0.4 },
                   ]}
                 >
-                  <Text style={[type.labelMedium, { color: colors.primary }]}>Mark all read</Text>
+                  <Text style={[type.labelMedium, { color: colors.primary }]}>
+                    {busyId === 'all'
+                      ? 'Marking read…'
+                      : retryUnread
+                        ? `Retry remaining (${unreadCount})`
+                        : 'Mark all read'}
+                  </Text>
                 </Pressable>
               </View>
 
-              {dismissedNotice ? (
+              {feedbackMessage ? (
                 <View
                   style={[
                     styles.notifUndoRow,
                     {
-                      borderColor: withAlpha(colors.primary, 0.4),
-                      backgroundColor: withAlpha(colors.primary, isDark ? 0.14 : 0.07),
+                      borderColor: withAlpha(
+                        feedbackKind === 'partial' ? colors.warning : colors.error,
+                        0.4,
+                      ),
+                      backgroundColor: withAlpha(
+                        feedbackKind === 'partial' ? colors.warning : colors.error,
+                        isDark ? 0.14 : 0.07,
+                      ),
                     },
                   ]}
                   accessibilityLiveRegion="polite"
                 >
                   <Text
                     style={[type.bodySmall, styles.notifUndoText, { color: colors.onSurface }]}
-                    numberOfLines={2}
                   >
-                    Dismissed “{dismissedNotice.title}”
+                    {feedbackMessage}
                   </Text>
-                  <Pressable
-                    onPress={handleUndoDismiss}
-                    accessibilityRole="button"
-                    accessibilityLabel="Undo dismiss notification"
-                    style={({ pressed }) => [
-                      styles.notifUndoButton,
-                      pressed && { opacity: 0.6 },
-                    ]}
-                  >
-                    <Undo2 size={13} color={colors.primary} strokeWidth={2.2} />
-                    <Text style={[type.labelMedium, { color: colors.primary }]}>Undo</Text>
-                  </Pressable>
+                  {retryUnread ? (
+                    <Pressable
+                      onPress={() => { void handleMarkAllRead(); }}
+                      disabled={busyId !== null}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry remaining unread notifications"
+                      style={({ pressed }) => [
+                        styles.notifUndoButton,
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text>
+                    </Pressable>
+                  ) : showLoadRetry ? (
+                    <Pressable
+                      onPress={() => { void notificationsQuery.refetch(); }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry loading notifications"
+                      style={({ pressed }) => [
+                        styles.notifUndoButton,
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : null}
 
@@ -519,98 +626,104 @@ export function HomeNotificationsOverlay({ visible, onClose }: HomeOverlayProps)
                 contentContainerStyle={styles.notifListContent}
                 showsVerticalScrollIndicator={false}
               >
-                {notifications.map((notification) => {
-                  const unread = isNotificationUnread(notification.id, readIds);
-                  return (
-                    <View
-                      key={notification.id}
-                      style={[
-                        styles.notifRow,
-                        {
-                          borderColor: unread
-                            ? withAlpha(colors.primary, 0.34)
-                            : glass.border,
-                          backgroundColor: unread
-                            ? withAlpha(colors.primary, isDark ? 0.14 : 0.07)
-                            : glass.fill,
-                        },
-                      ]}
-                    >
-                      <Pressable
-                        onPress={() => openNotification(notification.id, notification.route)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${unread ? 'Unread: ' : ''}${notification.title}`}
-                        style={({ pressed }) => [
-                          styles.notifMain,
-                          pressed && { opacity: 0.75 },
+                {notificationsQuery.isLoading ? (
+                  <Text style={[type.bodySmall, styles.notifEmpty, { color: colors.mutedText }]}>
+                    Loading notifications…
+                  </Text>
+                ) : notificationsQuery.isError ? null : activeNotifications.length === 0 ? (
+                  <Text style={[type.bodySmall, styles.notifEmpty, { color: colors.mutedText }]}>
+                    No notifications. Backend notifications will appear here.
+                  </Text>
+                ) : (
+                  activeNotifications.map((notification) => {
+                    const unread = !notification.read;
+                    return (
+                      <View
+                        key={notification.id}
+                        style={[
+                          styles.notifRow,
+                          {
+                            borderColor: unread
+                              ? withAlpha(colors.primary, 0.34)
+                              : glass.border,
+                            backgroundColor: unread
+                              ? withAlpha(colors.primary, isDark ? 0.14 : 0.07)
+                              : glass.fill,
+                          },
                         ]}
                       >
-                        <View style={styles.notifBadgeWrap}>
-                          <View
-                            style={[
-                              styles.codeCircle,
-                              {
-                                backgroundColor: colors.primaryContainer,
-                                borderColor: colors.borderSubtle,
-                              },
-                            ]}
-                          >
-                            <Text style={[styles.codeText, { color: colors.primary }]}>
-                              {notification.code}
-                            </Text>
-                          </View>
-                          {unread ? (
-                            <View
-                              style={[
-                                styles.unreadDot,
-                                { backgroundColor: colors.primary, borderColor: colors.surface },
-                              ]}
-                            />
-                          ) : null}
-                        </View>
-                        <View style={styles.resultCopy}>
-                          <Text
-                            style={[type.titleSmall, { color: colors.onSurface }]}
-                            numberOfLines={3}
-                          >
-                            {notification.title}
-                          </Text>
-                          <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                            {notification.body}
-                          </Text>
-                        </View>
-                      </Pressable>
-                      <View style={styles.notifRight}>
-                        <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-                          {notification.time}
-                        </Text>
                         <Pressable
-                          onPress={() =>
-                            handleDismiss({ id: notification.id, title: notification.title })
-                          }
+                          onPress={() => { void openNotification(notification); }}
+                          disabled={busyId !== null}
                           accessibilityRole="button"
-                          accessibilityLabel={`Dismiss notification: ${notification.title}`}
+                          accessibilityLabel={`${unread ? 'Unread: ' : ''}${notification.title}`}
                           style={({ pressed }) => [
-                            styles.notifTrash,
-                            {
-                              borderColor: withAlpha(colors.error, 0.3),
-                              backgroundColor: withAlpha(colors.error, isDark ? 0.16 : 0.08),
-                            },
-                            pressed && { opacity: 0.6 },
+                            styles.notifMain,
+                            pressed && { opacity: 0.75 },
                           ]}
                         >
-                          <Trash2 size={15} color={colors.error} strokeWidth={2.1} />
+                          <View style={styles.notifBadgeWrap}>
+                            <View
+                              style={[
+                                styles.codeCircle,
+                                {
+                                  backgroundColor: colors.primaryContainer,
+                                  borderColor: colors.borderSubtle,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.codeText, { color: colors.primary }]}>
+                                {notification.code || '•'}
+                              </Text>
+                            </View>
+                            {unread ? (
+                              <View
+                                style={[
+                                  styles.unreadDot,
+                                  { backgroundColor: colors.primary, borderColor: colors.surface },
+                                ]}
+                              />
+                            ) : null}
+                          </View>
+                          <View style={styles.resultCopy}>
+                            <Text
+                              style={[type.titleSmall, { color: colors.onSurface }]}
+                              numberOfLines={3}
+                            >
+                              {notification.title}
+                            </Text>
+                            {notification.body ? (
+                              <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+                                {notification.body}
+                              </Text>
+                            ) : null}
+                          </View>
                         </Pressable>
+                        <View style={styles.notifRight}>
+                          <Text style={[type.labelSmall, { color: colors.mutedText }]}>
+                            {notification.timeLabel}
+                          </Text>
+                          <Pressable
+                            onPress={() => { void handleDismiss(notification); }}
+                            disabled={busyId !== null}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Dismiss notification: ${notification.title}`}
+                            style={({ pressed }) => [
+                              styles.notifTrash,
+                              {
+                                borderColor: withAlpha(colors.error, 0.3),
+                                backgroundColor: withAlpha(colors.error, isDark ? 0.16 : 0.08),
+                              },
+                              pressed && { opacity: 0.6 },
+                            ]}
+                          >
+                            <Trash2 size={15} color={colors.error} strokeWidth={2.1} />
+                          </Pressable>
+                        </View>
                       </View>
-                    </View>
-                  );
-                })}
-                {notifications.length === 0 ? (
-                  <Text style={[type.bodySmall, styles.notifEmpty, { color: colors.mutedText }]}>
-                    No notifications left. Dismissed alerts stay hidden across restarts unless you
-                    undo them.
-                  </Text>
-                ) : null}
+                    );
+                  })
+                )}
               </ScrollView>
 
               <View style={styles.notifFooter}>
@@ -623,7 +736,7 @@ export function HomeNotificationsOverlay({ visible, onClose }: HomeOverlayProps)
                     router.push('/activity');
                   }}
                 />
-                <GlassPillBadge label="LOCAL PREVIEW" tone="accent" />
+                <Text style={[type.labelSmall, { color: colors.mutedText }]}>Backend synced</Text>
               </View>
             </LiquidGlassCard>
           </View>

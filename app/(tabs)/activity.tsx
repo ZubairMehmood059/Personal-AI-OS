@@ -1,38 +1,31 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bell, CheckCheck, Clock3, ExternalLink, RefreshCw, Trash2, Undo2 } from 'lucide-react-native';
+import { Bell, CheckCheck, ExternalLink, RefreshCw, Trash2, Undo2 } from 'lucide-react-native';
 
 import { GlassChip, GlassIconButton, GlassPillBadge, LiquidGlassCard } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
-import { useAuthStore } from '@/state/auth-store';
-import { dismissNotificationApi, fetchActivity, fetchNotifications, setNotificationRead } from '@/api/activity';
 import { getErrorMessage } from '@/api/errors';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import {
+  getActiveNotificationRecords,
+  getUnreadNotificationCount,
+  getUnreadNotificationRecords,
+  summarizeMarkReadBatch,
+  type ActivityRecord,
+  type NotificationRecord,
+} from '@/repositories/activity-repository';
+import {
+  useActivityHistoryQuery,
+  useNotificationActions,
+  useNotificationsQuery,
+} from '@/hooks/use-activity-data';
+import { radii, spacing, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type TimelineView = 'log' | 'notifications';
 
-type ActivityItem = {
-  id: string;
-  moduleCode: string;
-  moduleLabel: string;
-  title: string;
-  detail: string;
-  createdAt: string;
-};
-
-type NotificationItem = {
-  id: string;
-  code: string;
-  title: string;
-  body: string;
-  moduleCode: string;
-  route: string;
-  timeLabel: string;
-  read: boolean;
-  dismissed: boolean;
-};
+const EMPTY_ACTIVITY: ActivityRecord[] = [];
+const EMPTY_NOTIFICATIONS: NotificationRecord[] = [];
 
 const MODULE_LABELS: Record<string, string> = {
   M1: 'AI Assistant',
@@ -57,87 +50,169 @@ function moduleTone(moduleCode: string) {
     case 'M3': return 'warning' as const;
     case 'M4': return 'accent' as const;
     case 'M5': return 'default' as const;
-    case 'M6': return 'default' as const;
     case 'M7': return 'warning' as const;
     default: return 'accent' as const;
   }
 }
 
+interface ActionFeedback {
+  kind: 'partial' | 'error';
+  message: string;
+  retryUnread: boolean;
+}
+
 export default function ActivityScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
-  const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
   const params = useLocalSearchParams<{ view?: string }>();
   const viewParam = Array.isArray(params.view) ? params.view[0] : params.view;
   const [view, setView] = useState<TimelineView>(viewParam === 'notifications' ? 'notifications' : 'log');
-  const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<ActionFeedback | null>(null);
   const mounted = useRef(true);
+  const mutationInFlight = useRef(false);
 
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { if (viewParam === 'notifications' || viewParam === 'log') setView(viewParam); }, [viewParam]);
+  const activityQuery = useActivityHistoryQuery();
+  const notificationsQuery = useNotificationsQuery();
+  const notificationActions = useNotificationActions();
 
-  const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
-    if (!isAuthenticated) {
-      setActivity([]); setNotifications([]); setError(null); return;
-    }
-    if (mode === 'refresh') setRefreshing(true); else setLoading(true);
-    setError(null);
-    try {
-      const [a, n] = await Promise.all([fetchActivity(), fetchNotifications()]);
-      if (!mounted.current) return;
-      setActivity((a as any[]).map((x) => ({ id: String(x.id), moduleCode: String(x.moduleCode || ''), moduleLabel: String(x.moduleLabel || MODULE_LABELS[String(x.moduleCode)] || x.moduleCode || 'Module'), title: String(x.title || ''), detail: String(x.detail || ''), createdAt: String(x.createdAt || '') })));
-      setNotifications((n as any[]).map((x) => ({ id: String(x.id), code: String(x.code || ''), title: String(x.title || ''), body: String(x.body || ''), moduleCode: String(x.moduleCode || ''), route: String(x.route || ''), timeLabel: String(x.timeLabel || ''), read: Boolean(x.read), dismissed: Boolean(x.dismissed) })));
-    } catch (e) {
-      if (!mounted.current) return;
-      setError(getErrorMessage(e, 'Unable to load activity right now.'));
-    } finally {
-      if (mounted.current) { setLoading(false); setRefreshing(false); }
-    }
-  }, [isAuthenticated]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (viewParam === 'notifications' || viewParam === 'log') setView(viewParam);
+  }, [viewParam]);
 
-  useEffect(() => { void load('initial'); }, [load]);
+  const activity = activityQuery.data ?? EMPTY_ACTIVITY;
+  const notifications = notificationsQuery.data ?? EMPTY_NOTIFICATIONS;
+  const activeNotifications = useMemo(
+    () => getActiveNotificationRecords(notifications),
+    [notifications],
+  );
+  const unreadCount = useMemo(
+    () => getUnreadNotificationCount(notifications),
+    [notifications],
+  );
 
-  const activeNotifications = useMemo(() => notifications.filter((n) => !n.dismissed), [notifications]);
-  const unreadCount = useMemo(() => activeNotifications.filter((n) => !n.read).length, [activeNotifications]);
+  const loading = view === 'log' ? activityQuery.isLoading : notificationsQuery.isLoading;
+  const refreshing = activityQuery.isRefetching || notificationsQuery.isRefetching;
+  const currentViewError = view === 'log' ? activityQuery.error : notificationsQuery.error;
+  const loadErrorMessage = currentViewError
+    ? getErrorMessage(
+        currentViewError,
+        view === 'log'
+          ? 'Unable to load activity right now.'
+          : 'Unable to load notifications right now.',
+      )
+    : null;
+  const currentViewHasError = Boolean(currentViewError);
+
+  const retryFailedLoads = () => {
+    if (activityQuery.isError) void activityQuery.refetch();
+    if (notificationsQuery.isError) void notificationsQuery.refetch();
+  };
+
+  const refreshAll = () => {
+    if (mutationInFlight.current) return;
+    setActionFeedback(null);
+    void Promise.all([activityQuery.refetch(), notificationsQuery.refetch()]);
+  };
 
   const onMarkRead = async (id: string, read: boolean) => {
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setBusyId(id);
     try {
-      const updated = await setNotificationRead(id, read);
-      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: Boolean((updated as any).read), dismissed: Boolean((updated as any).dismissed) } : n));
-    } catch (e) { setError(getErrorMessage(e, 'Unable to update notification.')); }
-    finally { setBusyId(null); }
+      await notificationActions.markRead(id, read);
+      if (mounted.current) setActionFeedback(null);
+    } catch (e) {
+      if (mounted.current) {
+        setActionFeedback({
+          kind: 'error',
+          message: getErrorMessage(e, 'Unable to update notification.'),
+          retryUnread: false,
+        });
+      }
+    } finally {
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
+    }
   };
 
   const onMarkAllRead = async () => {
-    const unread = activeNotifications.filter((n) => !n.read);
-    if (unread.length === 0) return;
+    if (mutationInFlight.current) return;
+    const unreadIds = getUnreadNotificationRecords(notificationsQuery.data ?? []).map(
+      (notification) => notification.id,
+    );
+    if (unreadIds.length === 0) {
+      setActionFeedback(null);
+      return;
+    }
+    mutationInFlight.current = true;
     setBusyId('all');
+    setActionFeedback(null);
     try {
-      await Promise.all(unread.map((n) => setNotificationRead(n.id, true)));
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    } catch (e) { setError(getErrorMessage(e, 'Unable to mark all notifications as read.')); }
-    finally { setBusyId(null); }
+      const outcome = await notificationActions.markAllRead(unreadIds);
+      const summary = summarizeMarkReadBatch(outcome);
+      if (mounted.current) {
+        if (summary.kind === 'success') {
+          setActionFeedback(null);
+        } else {
+          setActionFeedback({
+            kind: summary.kind === 'partial' ? 'partial' : 'error',
+            message: summary.message ?? 'Unable to mark notifications as read.',
+            retryUnread: true,
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted.current) {
+        setActionFeedback({
+          kind: 'error',
+          message: getErrorMessage(e, 'Unable to mark notifications as read.'),
+          retryUnread: true,
+        });
+      }
+    } finally {
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
+    }
   };
 
   const onDismiss = async (id: string) => {
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setBusyId(id);
     try {
-      await dismissNotificationApi(id);
-      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, dismissed: true } : n));
-    } catch (e) { setError(getErrorMessage(e, 'Unable to dismiss notification.')); }
-    finally { setBusyId(null); }
+      await notificationActions.dismiss(id);
+      if (mounted.current) setActionFeedback(null);
+    } catch (e) {
+      if (mounted.current) {
+        setActionFeedback({
+          kind: 'error',
+          message: getErrorMessage(e, 'Unable to dismiss notification.'),
+          retryUnread: false,
+        });
+      }
+    } finally {
+      mutationInFlight.current = false;
+      if (mounted.current) setBusyId(null);
+    }
   };
 
   const onOpenRoute = (route: string) => {
     if (!route) return;
     router.push(route as any);
   };
+
+  const banner: ActionFeedback | null =
+    actionFeedback ??
+    (loadErrorMessage
+      ? { kind: 'error', message: loadErrorMessage, retryUnread: false }
+      : null);
 
   return (
     <Screen scroll={false}>
@@ -146,7 +221,7 @@ export default function ActivityScreen() {
           <Text style={[type.headlineMedium, { color: colors.onSurface }]}>Activity</Text>
           <Text style={[type.bodySmall, { color: colors.mutedText }]}>Backend-synced history and notifications for your account.</Text>
         </View>
-        <GlassIconButton accessibilityLabel="Refresh activity" onPress={() => { void load('refresh'); }} icon={<RefreshCw size={18} color={colors.onSurface} strokeWidth={2} />} />
+        <GlassIconButton accessibilityLabel="Refresh activity" onPress={refreshAll} icon={<RefreshCw size={18} color={colors.onSurface} strokeWidth={2} />} />
       </View>
 
       <View style={styles.tabs}>
@@ -154,23 +229,40 @@ export default function ActivityScreen() {
         <GlassChip label={`Notifications${unreadCount > 0 ? ` (${unreadCount})` : ''}`} selected={view === 'notifications'} onPress={() => setView('notifications')} />
       </View>
 
-      {error ? (
+      {banner ? (
         <LiquidGlassCard padding={spacing.md} radius={radii.medium} style={{ marginBottom: spacing.sm }}>
-          <Text style={[type.bodySmall, { color: colors.error }]}>{error}</Text>
-          <Pressable accessibilityRole="button" onPress={() => { void load('initial'); }} style={{ marginTop: 8 }}><Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text></Pressable>
+          <Text style={[type.bodySmall, { color: banner.kind === 'partial' ? colors.warning : colors.error }]}>
+            {banner.message}
+          </Text>
+          {banner.retryUnread && unreadCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={busyId !== null}
+              onPress={() => { void onMarkAllRead(); }}
+              style={{ marginTop: 8 }}
+            >
+              <Text style={[type.labelMedium, { color: colors.primary }]}>
+                Retry remaining ({unreadCount})
+              </Text>
+            </Pressable>
+          ) : !banner.retryUnread && loadErrorMessage ? (
+            <Pressable accessibilityRole="button" onPress={retryFailedLoads} style={{ marginTop: 8 }}>
+              <Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text>
+            </Pressable>
+          ) : null}
         </LiquidGlassCard>
       ) : null}
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.primary} />}
       >
         {loading ? (
           <LiquidGlassCard padding={spacing.lg} radius={radii.medium}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>Loading…</Text></LiquidGlassCard>
         ) : null}
 
-        {!loading && view === 'log' ? (
+        {!loading && !currentViewHasError && view === 'log' ? (
           activity.length === 0 ? (
             <LiquidGlassCard padding={spacing.lg} radius={radii.medium}>
               <Text style={[type.titleSmall, { color: colors.onSurface }]}>No activity yet</Text>
@@ -190,12 +282,18 @@ export default function ActivityScreen() {
           )
         ) : null}
 
-        {!loading && view === 'notifications' ? (
+        {!loading && !currentViewHasError && view === 'notifications' ? (
           <>
             <View style={styles.notifActions}>
               <Text style={[type.bodySmall, { color: colors.mutedText }]}>{activeNotifications.length} notification{activeNotifications.length === 1 ? '' : 's'}{unreadCount > 0 ? `, ${unreadCount} unread` : ''}</Text>
-              <Pressable accessibilityRole="button" disabled={busyId === 'all' || unreadCount === 0} onPress={() => { void onMarkAllRead(); }}>
-                <Text style={[type.labelMedium, { color: unreadCount === 0 ? colors.mutedText : colors.primary }]}>Mark all read</Text>
+              <Pressable accessibilityRole="button" disabled={busyId !== null || unreadCount === 0} onPress={() => { void onMarkAllRead(); }}>
+                <Text style={[type.labelMedium, { color: unreadCount === 0 || busyId !== null ? colors.mutedText : colors.primary }]}>
+                  {busyId === 'all'
+                    ? 'Marking read…'
+                    : actionFeedback?.kind === 'partial' && unreadCount > 0
+                      ? `Retry remaining (${unreadCount})`
+                      : 'Mark all read'}
+                </Text>
               </Pressable>
             </View>
             {activeNotifications.length === 0 ? (
@@ -226,11 +324,11 @@ export default function ActivityScreen() {
                           <Text style={[type.labelSmall, { color: colors.primary }]}>Open</Text>
                         </Pressable>
                       ) : null}
-                      <Pressable accessibilityRole="button" disabled={busyId === n.id} onPress={() => { void onMarkRead(n.id, !n.read); }} style={styles.iconAction}>
+                      <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => { void onMarkRead(n.id, !n.read); }} style={styles.iconAction}>
                         {n.read ? <Undo2 size={15} color={colors.mutedText} /> : <CheckCheck size={15} color={colors.primary} />}
                         <Text style={[type.labelSmall, { color: n.read ? colors.mutedText : colors.primary }]}>{n.read ? 'Mark unread' : 'Mark read'}</Text>
                       </Pressable>
-                      <Pressable accessibilityRole="button" disabled={busyId === n.id} onPress={() => { void onDismiss(n.id); }} style={styles.iconAction}>
+                      <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => { void onDismiss(n.id); }} style={styles.iconAction}>
                         <Trash2 size={15} color={colors.error} />
                         <Text style={[type.labelSmall, { color: colors.error }]}>Dismiss</Text>
                       </Pressable>

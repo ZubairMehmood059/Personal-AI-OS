@@ -187,15 +187,22 @@ function RootNavigator() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const responsive = getResponsiveLayout(width, height);
+  const previousBackendUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (getSessionMode() !== 'backend') return;
     if (authStatus === 'authenticated' && authUserId) {
+      if (previousBackendUserIdRef.current && previousBackendUserIdRef.current !== authUserId) {
+        queryClient.clear();
+      }
+      previousBackendUserIdRef.current = authUserId;
       void startBackendWorkspace(authUserId);
       return;
     }
     if (authStatus === 'anonymous') {
+      previousBackendUserIdRef.current = null;
       stopBackendWorkspace();
+      queryClient.clear();
     }
   }, [authStatus, authUserId]);
 

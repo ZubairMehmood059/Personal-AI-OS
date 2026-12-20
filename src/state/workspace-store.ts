@@ -291,6 +291,9 @@ function appendActivity(
   state: Pick<WorkspaceState, 'activityLog'>,
   input: ActivityLogInput,
 ): ActivityEntry[] {
+  // Backend-mode activity history is authoritative on the server. Local
+  // mutations must not manufacture frontend activity events.
+  if (isBackendSyncEnabled()) return state.activityLog;
   return [createActivityEntry(input), ...state.activityLog].slice(0, ACTIVITY_LOG_LIMIT);
 }
 

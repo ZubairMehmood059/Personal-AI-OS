@@ -64,9 +64,13 @@ import {
   getAutomationSummary,
   getCareerSummary,
   getFinanceTotals,
-  getUnreadNotificationCount,
   useWorkspaceStore,
 } from '@/state/workspace-store';
+import {
+  getUnreadNotificationCount,
+  routeForActivityModule,
+} from '@/repositories/activity-repository';
+import { useActivityHistoryQuery, useNotificationsQuery } from '@/hooks/use-activity-data';
 import { fontFamily, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -113,9 +117,6 @@ export default function HomeScreen() {
   const storedName = useOnboardingStore((state) => state.fullName);
   const setTaskCompleted = useWorkspaceStore((state) => state.setTaskCompleted);
   const productivityTasks = useWorkspaceStore((state) => state.productivityTasks);
-  const readNotificationIds = useWorkspaceStore((state) => state.readNotificationIds);
-  const dismissedNotificationIds = useWorkspaceStore((state) => state.dismissedNotificationIds);
-  const activityLog = useWorkspaceStore((state) => state.activityLog);
   const financeAccounts = useWorkspaceStore((state) => state.financeAccounts);
   const financeTransactions = useWorkspaceStore((state) => state.financeTransactions);
   const financeBudgets = useWorkspaceStore((state) => state.financeBudgets);
@@ -162,6 +163,9 @@ export default function HomeScreen() {
     staleTime: 30_000,
     retry: 1,
   });
+  const activityQuery = useActivityHistoryQuery();
+  const notificationsQuery = useNotificationsQuery();
+  const notifications = useMemo(() => notificationsQuery.data ?? [], [notificationsQuery.data]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30_000);
@@ -210,8 +214,8 @@ export default function HomeScreen() {
     [careerApplications, careerGoals],
   );
   const unreadNotifications = useMemo(
-    () => getUnreadNotificationCount(readNotificationIds, dismissedNotificationIds),
-    [dismissedNotificationIds, readNotificationIds],
+    () => getUnreadNotificationCount(notifications),
+    [notifications],
   );
 
   const highPriorityOpen = useMemo(
@@ -233,7 +237,10 @@ export default function HomeScreen() {
     if (pinned.length > 0) return pinned;
     return productivityTasks.slice(0, 3);
   }, [productivityTasks]);
-  const recentActivity = useMemo(() => activityLog.slice(0, 3), [activityLog]);
+  const recentActivity = useMemo(
+    () => (activityQuery.data ?? []).slice(0, 3),
+    [activityQuery.data],
+  );
 
   const heroSubtitle = nextExam ? `${taskCounts.open} tasks today · ${nextExam.daysAway}d to ${nextExam.courseCode} exam` : `${taskCounts.open} tasks today · ${studySummary.studyBlocksQueued} study blocks queued`;
 
@@ -304,9 +311,11 @@ export default function HomeScreen() {
             <View style={styles.bellWrap}>
               <GlassIconButton
                 accessibilityLabel={
-                  unreadNotifications > 0
-                    ? `Notifications, ${unreadNotifications} unread`
-                    : 'Notifications, all caught up'
+                  notificationsQuery.isLoading
+                    ? 'Notifications, loading'
+                    : unreadNotifications > 0
+                      ? `Notifications, ${unreadNotifications} unread`
+                      : 'Notifications, all caught up'
                 }
                 onPress={() => setNotificationsOpen(true)}
                 size={44}
@@ -896,51 +905,79 @@ export default function HomeScreen() {
             onAction={() => router.push('/activity')}
           />
           <View style={styles.activityList}>
-            {recentActivity.map((item, index) => (
-              <React.Fragment key={item.id}>
-                {index > 0 ? <GlassDivider style={styles.rowDivider} /> : null}
+            {activityQuery.isLoading ? (
+              <Text style={[type.bodySmall, { color: colors.mutedText, paddingVertical: spacing.sm }]}>
+                Loading recent activity…
+              </Text>
+            ) : activityQuery.isError ? (
+              <View style={{ paddingVertical: spacing.sm, gap: 6 }}>
+                <Text style={[type.bodySmall, { color: colors.error }]}>
+                  Unable to load recent activity.
+                </Text>
                 <Pressable
-                  onPress={() => router.push(item.route)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.title}. ${item.detail}`}
-                  style={({ pressed }) => [styles.activityRow, pressed && { opacity: 0.7 }]}
+                  onPress={() => { void activityQuery.refetch(); }}
                 >
-                  <View
-                    style={[
-                      styles.activityCode,
-                      {
-                        backgroundColor: withAlpha(colors.primary, isDark ? 0.2 : 0.12),
-                        borderColor: withAlpha(colors.primary, 0.18),
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.activityCodeText, { color: colors.primary }]}>
-                      {item.code}
-                    </Text>
-                  </View>
-                  <View style={styles.activityCopy}>
-                    <Text
-                      style={[type.titleMedium, cardType.cardTitle, { color: colors.onSurface }]}
-                      numberOfLines={3}
-                    >
-                      {item.title}
-                    </Text>
-                    <Text
-                      style={[type.bodySmall, cardType.cardBody, { color: colors.mutedText }]}
-                      numberOfLines={3}
-                    >
-                      {item.detail}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[type.labelSmall, cardType.cardMeta, styles.activityTime, { color: colors.mutedText }]}
-                    numberOfLines={2}
-                  >
-                    {formatRelativeTime(item.createdAt, now)}
-                  </Text>
+                  <Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text>
                 </Pressable>
-              </React.Fragment>
-            ))}
+              </View>
+            ) : recentActivity.length === 0 ? (
+              <Text style={[type.bodySmall, { color: colors.mutedText, paddingVertical: spacing.sm }]}>
+                No backend activity recorded yet. Activity appears here when backend operations record activity events.
+              </Text>
+            ) : (
+              recentActivity.map((item, index) => {
+                const timestamp = Date.parse(item.createdAt);
+                const relativeTime = Number.isFinite(timestamp)
+                  ? formatRelativeTime(timestamp, now)
+                  : item.createdAt;
+                return (
+                  <React.Fragment key={item.id}>
+                    {index > 0 ? <GlassDivider style={styles.rowDivider} /> : null}
+                    <Pressable
+                      onPress={() => router.push(routeForActivityModule(item.moduleCode) as any)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.title}. ${item.detail}`}
+                      style={({ pressed }) => [styles.activityRow, pressed && { opacity: 0.7 }]}
+                    >
+                      <View
+                        style={[
+                          styles.activityCode,
+                          {
+                            backgroundColor: withAlpha(colors.primary, isDark ? 0.2 : 0.12),
+                            borderColor: withAlpha(colors.primary, 0.18),
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.activityCodeText, { color: colors.primary }]}>
+                          {item.moduleCode || '•'}
+                        </Text>
+                      </View>
+                      <View style={styles.activityCopy}>
+                        <Text
+                          style={[type.titleMedium, cardType.cardTitle, { color: colors.onSurface }]}
+                          numberOfLines={3}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          style={[type.bodySmall, cardType.cardBody, { color: colors.mutedText }]}
+                          numberOfLines={3}
+                        >
+                          {item.detail}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[type.labelSmall, cardType.cardMeta, styles.activityTime, { color: colors.mutedText }]}
+                        numberOfLines={2}
+                      >
+                        {relativeTime}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
+                );
+              })
+            )}
           </View>
         </LiquidGlassCard>
       </Screen>
