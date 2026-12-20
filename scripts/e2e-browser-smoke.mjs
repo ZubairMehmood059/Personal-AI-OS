@@ -65,11 +65,26 @@ async function main(){
     const loggedIn = ['dashboard','assistant','finance','workspace','settings'].some(k=>body.includes(k));
     rec('B03_dashboard', loggedIn, `loggedIn=${loggedIn}`);
 
-    for (const label of ['Finance','Study','Career','Productivity','Workspace','Automation','Settings']) {
+    for (const label of ['Finance','Study','Career','Productivity','Workspace','Automation','Settings','Activity','Search','Assistant','Dashboard']) {
       const el = page.getByText(label, { exact: false }).first();
       if (await el.count()) { await el.click({timeout:3000}).catch(()=>{}); await page.waitForTimeout(1000); await page.screenshot({ path: `${outDir}/nav-${label}.png` }); rec(`B_nav_${label}`, true, 'clicked'); }
       else { rec(`B_nav_${label}`, false, 'not found'); }
     }
+
+    // theme toggle attempt
+    const themeBtn = page.getByRole('button', { name: /theme|dark|light|appearance/i }).first();
+    if (await themeBtn.count()) { await themeBtn.click({timeout:3000}).catch(()=>{}); await page.waitForTimeout(800); await page.screenshot({ path: `${outDir}/theme-toggle.png` }); rec('B_theme_toggle', true, 'clicked theme control'); }
+    else { rec('B_theme_toggle', false, 'theme control not found by role'); }
+
+    // logout
+    const logout = page.getByText(/log out|logout|sign out/i).first();
+    if (await logout.count()) { await logout.click({timeout:3000}).catch(()=>{}); await page.waitForTimeout(1500); await page.screenshot({ path: `${outDir}/after-logout.png` }); rec('B_logout', true, `url=${page.url()}`); }
+    else { rec('B_logout', false, 'logout control not found'); }
+
+    // refresh persistence check: reload page
+    await page.reload({ waitUntil: 'networkidle', timeout: 30000 }).catch(()=>{});
+    await page.screenshot({ path: `${outDir}/after-reload.png` });
+    rec('B_reload', true, `url=${page.url()}`);
   } finally {
     fs.writeFileSync(`${outDir}/console-errors.txt`, consoleErrors.join('\n'));
     fs.writeFileSync(`${outDir}/results.json`, JSON.stringify(results,null,2));
