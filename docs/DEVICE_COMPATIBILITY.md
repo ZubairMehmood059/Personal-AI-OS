@@ -16,7 +16,7 @@ Repo: `D:\p`
 |---|---|---|---|
 | Android physical device | Infinix Note 10 | BLOCKED | `adb devices -l` showed no connected/authorized device (`D:\Android\Sdk\platform-tools\adb.exe`) |
 | Android emulator | N/A | NOT TESTED | No emulator run in this session |
-| Browser interactive (Chrome) | Chrome  (installed) + Expo web | BLOCKED / NOT FULLY EXECUTED | No Playwright test infra in repo; Playwright module runtime resolution failed in-session; no manual recorded run |
+| Browser interactive (Chrome) | Chrome (installed) + Expo web | BLOCKED / PARTIAL | Smoke script/setup doc added (`scripts/e2e-browser-smoke.mjs`, `docs/BROWSER_E2E_SETUP.md`); no @playwright/test infra and full automated execution not completed in-session; no fabricated run |
 | iOS | N/A | NOT TESTED | No iOS environment |
 
 ## Compatibility notes

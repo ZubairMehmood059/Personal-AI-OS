@@ -96,11 +96,21 @@ The initial/corrected automated script reported FAILs for:
 | Expo web export | PASS | Batch 13 |
 | Android build | NOT TESTED / BLOCKED | not executed |
 
+## Batch 16 update (API defect fix)
+
+| ID | Scenario | Expected | Actual | Status | Evidence |
+|---|---|---|---|---|---|
+| B16-D1 | Unsupported method on known authenticated path (`POST /api/v1/dashboard/summary`) | 405 METHOD_NOT_ALLOWED | 405 METHOD_NOT_ALLOWED | PASS | `BackendApiIntegrationTest#methodNotAllowedAndUnknownResourceReturnProperStatus` |
+| B16-D1b | Unsupported method on existing controller resource path (`GET /api/v1/productivity/tasks/{id}`) | 405 METHOD_NOT_ALLOWED (not 500) | 405 METHOD_NOT_ALLOWED | PASS | same test |
+| B16-D1c | Unknown resource ID on supported method | 404 | 404 | PASS | same test |
+
+Fix: `GlobalExceptionHandler` now handles `HttpRequestMethodNotSupportedException` -> 405 and `NoResourceFoundException`/`NoHandlerFoundException` -> 404 (specific handlers; generic handler unchanged for unrelated errors).
+
 ## Defects found
 
 | ID | Severity | Description | Status |
 |---|---|---|---|
-| D1 | Low | Unsupported GET-by-id on some module resources returns 500 INTERNAL_ERROR (MethodNotAllowed wrapped by generic handler) instead of 405 with clear code | Open (not fixed in this batch) |
+| D1 | Low | Unsupported GET-by-id on some module resources returned 500 INTERNAL_ERROR instead of 405 | **Fixed in Batch 16** (regression test added) |
 
 ## Evidence files (local temp)
 
