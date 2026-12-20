@@ -1,60 +1,118 @@
-# Security Audit (Batch 6)
+# Security Audit
 
-Date: 2026-03-13
-Repo: D:\p
-HEAD: ea263ca
-Scope: static audit of backend/mobile integration + available runtime tests. No exploitative changes.
+Date: 2026-12-20
+Repo: `D:\p` (HEAD `f8c08fb`)
+Scope: static audit + executed tests (no code changes)
 
-## Backend security controls observed
+## Method
 
-### Auth / JWT
-- Spring Security stateless JWT filter chain (`SecurityConfig`, `JwtAuthFilter`, `JwtService`).
-- Public endpoints limited to health/docs and auth register/login/refresh/forgot/reset/google/verify-email. All others require authentication.
-- Access token is short-lived (config `accessTokenMinutes`, default 15). Refresh tokens are stored server-side (hashed) with expiry/revocation.
-- Passwords hashed with BCrypt.
+- Reviewed auth/security/config/storage/controllers/services for ownership and validation patterns.
+- Ran backend test suite on real PostgreSQL (existing DB and clean DB): 22/22 PASS.
+- Did not run penetration tooling or browser/device E2E.
 
-### Authorization / ownership
-- Domain services/controllers use current user id and user-scoped repository lookups (`findByIdAndUserId` pattern observed in finance/productivity/study/career/workspace services). Cross-user access returns not-found in tested paths (404), reducing IDOR/oracle risk.
-- Two-user isolation passed for finance/study/career/workspace/productivity via real API tests in prior batches and workspace in this session.
+## Strengths observed
 
-### Input validation
-- Bean validation annotations present on DTOs/controllers (`@Valid`, `@NotBlank`, etc.). Backend tests include invalid payload validation case.
+- **Stateless JWT auth** with required bearer token for `/api/v1/**` except explicit public auth/health/swagger endpoints (`SecurityConfig`).
+- **Password hashing:** BCrypt (`PasswordEncoder` bean).
+- **Refresh tokens:** random opaque token (48 bytes), SHA-256 hash stored, expiry, rotation on refresh, revocation on logout (`AuthService`).
+- **Ownership/IDOR pattern:** controllers pass `CurrentUser.id()`; sampled services (finance/productivity/assistant/activity/workspace/search) query by `id + userId` and return 404 when not found.
+- **Workspace file storage:** private server-side storage, server-generated opaque keys, filename sanitization, byte-based MIME detection, size limits, checksum, authenticated download, no public file route, no storage key/provider leak in DTO. (Verified by Batch 11 tests + live script.)
+- **Validation:** Jakarta validation on DTOs/controllers; global exception handler returns sanitized errors.
+- **SQL migrations:** Flyway enabled, `ddl-auto: validate`.
+- **Secrets:** no secrets committed in audited config files; env vars used for DB/JWT/storage/mail/AI.
 
-### CORS / transport assumptions
-- CORS configured via allowed origins property; credentials allowed. Production origin configuration must be set correctly in deployment env.
-- Mobile uses HTTPS-capable API base config; local dev uses localhost.
+## Findings
 
-### Token storage (mobile)
-- Native: SecureStore (`src/services/secure-storage.ts`).
-- Web: in-memory only (no localStorage persistence) to avoid XSS-token theft persistence; limitation is session loss on reload.
+### Critical / High
 
-### Error handling
-- API client normalizes backend payloads; treats 401/403 without payload as token rejection only for refresh handling (does not classify as domain ACCESS_DENIED). This prevents false permission assumptions.
+1. **No rate limiting / brute-force protection for auth endpoints**
+   - Severity: High
+   - Evidence: no rate limiter in codebase; `/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/refresh` publicly accessible.
+   - Affected files: `SecurityConfig.java`, `AuthController.java`, `AuthService.java`, `application.yml`
+   - Remediation: add per-IP and per-account rate limits, exponential backoff/temporary lockout, audit logging, WAF/gateway throttling.
 
-## Findings / risks
+2. **Password reset / email verification tokens are not delivered**
+   - Severity: High
+   - Evidence: `AuthService.createEmailVerificationToken()` saves token only; `forgotPassword()` saves token and returns delivery-required message; no mail sender integration.
+   - Affected files: `AuthService.java`, `AppProperties.java`, `application.yml`
+   - Remediation: implement mail delivery with signed links, short TTL, one-time use (already), resend throttling, and environment checks.
 
-| Severity | Finding | Evidence | Status |
-|---|---|---|---|
-| Medium | Web auth session is memory-only | `secure-storage.ts` web fallback | Known limitation; safer than localStorage but poor UX on reload |
-| Medium | No global rate limiting / brute-force protection evident | SecurityConfig/AuthService inspection | Not implemented in code reviewed |
-| Medium | Forgot-password/reset/email verification flows depend on mail config; mail not configured in local env | Batch 1 report / env | Functional paths exist but not end-to-end verified with real mail |
-| Medium | Assistant backend/mobile integration incomplete; assistant UI local demo | `app/(tabs)/assistant.tsx`, no backend calls | Not a data leak, but feature integrity risk |
-| Medium | Automation execution is local-engine driven; backend run endpoint not wired | `workspace-store.ts` local `runAutomationWorkflow`, `runBackendWorkflow` unused | Could diverge from backend-authoritative behavior |
-| Low | Activity/notifications backend endpoints exist but mobile UI not wired | `src/api/activity.ts` unused outside API | Dead/incomplete surface |
-| Low | Some sync banners/messages were added incrementally; not every module has identical UX states | screen audits | UX consistency risk, not security |
-| Low | JWT secret/DB/mail secrets are env-driven; must not be committed | `.env` ignored patterns present | No secrets committed observed in audited commits |
-| Info | Google sign-in unavailable by backend config | auth flow | Honest UI; not a vulnerability |
+3. **Google auth endpoint can be probed and is not safely feature-complete**
+   - Severity: High
+   - Evidence: endpoint exists publicly; returns 503/501 depending on config; no token verification.
+   - Affected files: `AuthService.java`, `AuthController.java`, mobile auth UI (not fully audited here)
+   - Remediation: hide behind feature flag until real Google ID token verification and account-linking policy are implemented.
 
-## IDOR / ownership audit (evidence)
-- Backend services use user-scoped lookups. Real API tests passed for cross-user isolation (finance/productivity/study/career/workspace). Search endpoint also user-scoped and returned empty for other user.
-- No direct object access by raw ID without user scope was identified in sampled service methods.
+4. **Swagger/OpenAPI is public**
+   - Severity: Medium-High
+   - Evidence: permitted by security config.
+   - Affected files: `SecurityConfig.java`
+   - Remediation: disable or restrict in production.
 
-## Sensitive logging
-- No obvious token/password logging found in sampled code. Normal request logging may exist via framework defaults; production logging config should be reviewed.
+### Medium
 
-## Recommended next security priorities
-1. Add rate limiting/lockout for auth endpoints.
-2. Complete assistant/automation/activity/notification wiring or hide/label unfinished surfaces.
-3. Add backend tests for ownership on every endpoint class (some already covered).
-4. Configure production CORS/origins/secrets and mail provider.
-5. Consider refresh-token rotation reuse detection hardening review.
+5. **Refresh token reuse not escalated**
+   - Severity: Medium
+   - Evidence: revoked/reused token returns 401 but does not revoke all sessions/token family.
+   - Affected files: `AuthService.java`, `RefreshToken.java`
+   - Remediation: revoke all user refresh tokens on reuse; log security event.
+
+6. **Password reset does not revoke existing sessions**
+   - Severity: Medium
+   - Evidence: `resetPassword()` updates password and marks reset token used only.
+   - Affected files: `AuthService.java`
+   - Remediation: revoke all refresh tokens for user after password reset/change; consider access-token invalidation strategy.
+
+7. **No account lockout / MFA / compromised-password checks**
+   - Severity: Medium
+   - Evidence: password min length only (8); no lockout/MFA.
+   - Affected files: `AuthDtos.java`, `AuthService.java`
+   - Remediation: add password strength/breach checks and optional MFA; lockout/backoff.
+
+8. **CORS is credentialed**
+   - Severity: Medium
+   - Evidence: `allowCredentials(true)` with env-provided origins. Safe only with strict origin allowlist.
+   - Affected files: `SecurityConfig.java`, `AppProperties.java`
+   - Remediation: validate origins at startup; disallow wildcard in prod; keep explicit env per environment.
+
+9. **Public health endpoint and limited observability**
+   - Severity: Medium
+   - Evidence: `/actuator/health` public; details only when authorized; no metrics/tracing.
+   - Affected files: `SecurityConfig.java`, `application.yml`
+   - Remediation: split liveness/readiness; expose minimal public liveness only if needed.
+
+10. **JWT error handling is silent**
+   - Severity: Low
+   - Evidence: `JwtAuthFilter` catches all exceptions and clears context.
+   - Affected files: `JwtAuthFilter.java`
+   - Remediation: safe debug logging/metrics by failure category.
+
+### Data protection / storage
+
+11. **Local storage root must be outside web root and backed up (operational)**
+   - Severity: Medium
+   - Evidence: local root configurable (`STORAGE_LOCAL_ROOT`); default `./data/workspace-uploads`; gitignored.
+   - Affected files: `application.yml`, `.gitignore`, storage classes
+   - Remediation: enforce non-public persistent volume, backup+restore with DB, permissions hardening.
+
+12. **S3 mode not live-verified**
+   - Severity: Medium
+   - Evidence: code exists; no real cloud test.
+   - Affected files: `S3ObjectStorage.java`, `StorageConfiguration.java`
+   - Remediation: pre-prod verification against target bucket with least-privilege IAM and blocked public access.
+
+## IDOR / ownership audit result
+
+- Sampled and pattern-reviewed controllers/services: workspace, finance, productivity, assistant, activity, study, career, automation, search, dashboard, user settings. All use authenticated principal ID and user-scoped repository lookups.
+- No endpoint found accepting client-supplied userId for resource ownership.
+- Workspace download/delete/IDOR covered by automated tests (Batch 11) and live script.
+
+## Blockers before production
+
+- Add auth rate limiting/abuse controls.
+- Complete email delivery/reset/verification flow.
+- Disable or complete Google sign-in.
+- Restrict swagger in prod.
+- Revoke sessions on password reset and harden refresh reuse.
+- Execute browser and Android E2E.
+- Live-verify production object storage and backup/restore.
