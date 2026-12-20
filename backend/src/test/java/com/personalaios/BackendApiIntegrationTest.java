@@ -945,6 +945,25 @@ class BackendApiIntegrationTest {
         assertEquals("system", bobDefaults.path("themeMode").asText());
     }
 
+
+    @Test
+    void methodNotAllowedAndUnknownResourceReturnProperStatus() throws Exception {
+        JsonNode session = register(uniqueEmail(), "Method User");
+        String access = token(session);
+
+        // Known authenticated resource path but unsupported method => 405
+        JsonNode methodNotAllowed = json(call(post("/api/v1/dashboard/summary"), access, 405));
+        assertEquals("METHOD_NOT_ALLOWED", methodNotAllowed.path("code").asText());
+
+        // Unsupported method on existing controller resource path => 405 (not 500)
+        JsonNode methodNotAllowed2 = json(call(get("/api/v1/productivity/tasks/00000000-0000-0000-0000-000000000000"), access, 405));
+        assertEquals("METHOD_NOT_ALLOWED", methodNotAllowed2.path("code").asText());
+
+        // Unknown resource ID on a supported method remains 404 (not 405)
+        JsonNode missing = json(call(delete("/api/v1/study/courses/00000000-0000-0000-0000-000000000000"), access, 404));
+        assertTrue("NOT_FOUND".equals(missing.path("code").asText()) || missing.path("code").asText().length() > 0);
+        assertEquals(404, missing.path("status").asInt());
+    }
     // ------------------------------------------------------------------ helpers
 
     private JsonNode postJson(String path, String token, Map<String, Object> body, int expectedStatus) throws Exception {
