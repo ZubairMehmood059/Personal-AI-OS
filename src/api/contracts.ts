@@ -523,15 +523,31 @@ export interface DashboardSummaryDto {
   };
 }
 
+export type SearchModuleCode =
+  | 'assistant'
+  | 'finance'
+  | 'productivity'
+  | 'study'
+  | 'career'
+  | 'workspace'
+  | 'automation';
+
 export interface SearchResultDto {
-  type: string;
   id: string;
+  module: SearchModuleCode | string;
+  type: string;
   title: string;
+  description: string;
   route: string;
 }
 
 export interface SearchResponseDto {
   query: string;
+  module: string;
+  page: number;
+  size: number;
+  total: number;
+  hasMore: boolean;
   results: SearchResultDto[];
 }
 

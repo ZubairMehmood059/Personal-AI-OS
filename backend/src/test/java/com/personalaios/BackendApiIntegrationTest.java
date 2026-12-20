@@ -646,6 +646,257 @@ class BackendApiIntegrationTest {
         assertEquals(0, json(call(get("/api/v1/search").param("q", unique), tb, 200)).path("results").size());
     }
 
+    // --------------------------------------------------------- global search
+
+    @Test
+    void globalSearchCoversAllModulesFilteringPaginationAndDeepLinks() throws Exception {
+        String token = token(register(uniqueEmail(), "Global Search User"));
+        String unique = "s" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+
+        postJson("/api/v1/assistant/threads", token, Map.of("title", "Thread " + unique), 201);
+        postJson("/api/v1/finance/accounts", token, Map.of(
+                "name", "Account " + unique, "kind", "bank", "balance", new BigDecimal("10.00")), 201);
+        postJson("/api/v1/finance/budgets", token, Map.of(
+                "category", "Budget " + unique, "spent", new BigDecimal("5.00"), "limit", new BigDecimal("50.00")), 201);
+        postJson("/api/v1/finance/goals", token, Map.of(
+                "name", "Savings " + unique, "saved", new BigDecimal("5.00"), "target", new BigDecimal("50.00")), 201);
+        postJson("/api/v1/finance/transactions", token, Map.of(
+                "title", "Transaction " + unique, "category", "Food", "amount", new BigDecimal("12.34"),
+                "type", "expense", "dateLabel", "Today"), 201);
+        postJson("/api/v1/productivity/tasks", token, Map.of(
+                "title", "Task " + unique, "dueLabel", "Today", "time", "09:00",
+                "priority", "high", "completed", false, "courseCode", "CS101"), 201);
+        postJson("/api/v1/productivity/reminders", token, Map.of("title", "Reminder " + unique, "meta", "10:00"), 201);
+        postJson("/api/v1/productivity/routines", token, Map.of("title", "Routine " + unique, "meta", "daily"), 201);
+        postJson("/api/v1/productivity/notes", token, Map.of("title", "Note " + unique, "meta", "CS101"), 201);
+        postJson("/api/v1/productivity/goals", token, Map.of("title", "Productivity goal " + unique, "meta", "week"), 201);
+        postJson("/api/v1/study/courses", token, Map.of(
+                "code", unique, "title", "Course " + unique, "credits", 3, "grade", "A",
+                "professor", "Prof", "schedule", "Mon", "room", "R1"), 201);
+        postJson("/api/v1/study/assignments", token, Map.of(
+                "title", "Assignment " + unique, "courseCode", unique, "dueLabel", "Friday",
+                "weight", "10%", "progress", new BigDecimal("0.25"), "checklistJson", "[]"), 201);
+        postJson("/api/v1/study/exams", token, Map.of(
+                "courseCode", unique, "title", "Exam " + unique, "daysAway", 7,
+                "dateLabel", "In a week", "room", "R1", "readiness", 40), 201);
+        postJson("/api/v1/study/blocks", token, Map.of(
+                "title", "Block " + unique, "courseCode", unique, "day", "Monday",
+                "time", "18:00", "durationMin", 50, "status", "queued"), 201);
+        postJson("/api/v1/career/goals", token, Map.of(
+                "title", "Career goal " + unique, "focus", "Engineering", "horizon", "6 months",
+                "progress", new BigDecimal("0.20")), 201);
+        postJson("/api/v1/career/skills", token, Map.of("name", "Skill " + unique, "proficiency", new BigDecimal("0.75")), 201);
+        postJson("/api/v1/career/milestones", token, Map.of("title", "Milestone " + unique, "done", false), 201);
+        postJson("/api/v1/career/projects", token, Map.of(
+                "name", "Project " + unique, "summary", "AI workspace", "stack", "Java"), 201);
+        postJson("/api/v1/career/applications", token, Map.of(
+                "role", "Role " + unique, "company", "Acme", "status", "applied",
+                "updatedLabel", "Today", "nextStep", "Wait", "activityDate", "2026-01-15"), 201);
+        JsonNode folder = postJson("/api/v1/workspace/folders", token, Map.of("name", "Folder " + unique), 201);
+        Map<String, Object> document = new HashMap<>();
+        document.put("title", "Document " + unique);
+        document.put("category", "note");
+        document.put("folderId", folder.path("id").asText());
+        document.put("fileName", "notes.md");
+        document.put("mimeType", "text/markdown");
+        document.put("sizeBytes", 10);
+        document.put("sizeLabel", "10 B");
+        document.put("updatedAt", "Today");
+        document.put("favorite", false);
+        document.put("contentState", "metadata-only");
+        document.put("summary", "summary");
+        document.put("takeawaysJson", "[]");
+        JsonNode createdDocument = postJson("/api/v1/workspace/documents", token, document, 201);
+        postJson("/api/v1/automation/workflows", token, Map.of(
+                "name", "Workflow " + unique, "trigger", "manual", "condition", "always",
+                "action", "notify", "enabled", true, "permissionsJson", "[]"), 201);
+
+        JsonNode firstPage = json(call(get("/api/v1/search")
+                .param("q", unique).param("page", "0").param("size", "5"), token, 200));
+        assertEquals(unique, firstPage.path("query").asText());
+        assertEquals("all", firstPage.path("module").asText());
+        assertEquals(0, firstPage.path("page").asInt());
+        assertEquals(5, firstPage.path("size").asInt());
+        assertEquals(21, firstPage.path("total").asInt());
+        assertTrue(firstPage.path("hasMore").asBoolean());
+        assertEquals(5, firstPage.path("results").size());
+        for (JsonNode result : firstPage.path("results")) {
+            assertFalse(result.path("id").asText().isBlank());
+            assertFalse(result.path("module").asText().isBlank());
+            assertFalse(result.path("type").asText().isBlank());
+            assertFalse(result.path("title").asText().isBlank());
+            assertFalse(result.path("description").asText().isBlank());
+            assertTrue(result.path("route").asText().startsWith("/"));
+        }
+
+        java.util.Set<String> seenIds = new java.util.HashSet<>();
+        java.util.Set<String> seenModules = new java.util.HashSet<>();
+        java.util.Set<String> seenTypes = new java.util.HashSet<>();
+        int page = 0;
+        boolean hasMore = true;
+        while (hasMore && page < 20) {
+            JsonNode response = json(call(get("/api/v1/search")
+                    .param("q", unique).param("page", String.valueOf(page)).param("size", "5"), token, 200));
+            assertEquals(21, response.path("total").asInt());
+            for (JsonNode result : response.path("results")) {
+                String key = result.path("module").asText() + ":" + result.path("type").asText()
+                        + ":" + result.path("id").asText();
+                assertTrue(seenIds.add(key), "duplicate result across pages: " + key);
+                seenModules.add(result.path("module").asText());
+                seenTypes.add(result.path("type").asText());
+            }
+            hasMore = response.path("hasMore").asBoolean();
+            page++;
+        }
+        assertFalse(hasMore);
+        assertEquals(21, seenIds.size());
+        assertEquals(java.util.Set.of("assistant", "finance", "productivity", "study", "career", "workspace", "automation"), seenModules);
+        assertEquals(java.util.Set.of(
+                "thread", "account", "budget", "goal", "transaction", "task", "reminder", "routine", "note",
+                "course", "assignment", "exam", "study_block", "skill", "milestone", "project", "application",
+                "document", "workflow"), seenTypes);
+
+        JsonNode repeatA = json(call(get("/api/v1/search")
+                .param("q", unique).param("page", "0").param("size", "10"), token, 200));
+        JsonNode repeatB = json(call(get("/api/v1/search")
+                .param("q", unique).param("page", "0").param("size", "10"), token, 200));
+        assertEquals(repeatA.path("results").toString(), repeatB.path("results").toString());
+
+        assertModuleFilter(token, unique, "study", 4, "/module/study?course=" + unique);
+        assertModuleFilter(token, unique, "finance", 4, "/module/finance");
+        assertModuleFilter(token, unique, "productivity", 5, "/module/productivity");
+        assertModuleFilter(token, unique, "career", 5, "/module/career");
+        assertModuleFilter(token, unique, "workspace", 1, "/module/workspace?document=" + createdDocument.path("id").asText());
+        assertModuleFilter(token, unique, "assistant", 1, "/assistant");
+        assertModuleFilter(token, unique, "automation", 1, "/module/automation");
+
+        JsonNode study = json(call(get("/api/v1/search")
+                .param("q", unique).param("module", "STUDY").param("size", "50"), token, 200));
+        assertEquals(4, study.path("total").asInt());
+        assertEquals("study", study.path("module").asText());
+
+        JsonNode beyond = json(call(get("/api/v1/search")
+                .param("q", unique).param("page", "50").param("size", "5"), token, 200));
+        assertEquals(21, beyond.path("total").asInt());
+        assertEquals(0, beyond.path("results").size());
+        assertFalse(beyond.path("hasMore").asBoolean());
+    }
+
+    @Test
+    void globalSearchValidatesInputAndTreatsQueryLiterally() throws Exception {
+        String token = token(register(uniqueEmail(), "Search Validation User"));
+        postJson("/api/v1/productivity/tasks", token, Map.of(
+                "title", "Percent 100% done", "dueLabel", "Today", "time", "09:00",
+                "priority", "high", "completed", false, "courseCode", "CS101"), 201);
+        postJson("/api/v1/productivity/tasks", token, Map.of(
+                "title", "Plain task", "dueLabel", "Today", "time", "10:00",
+                "priority", "low", "completed", false, "courseCode", "CS101"), 201);
+        postJson("/api/v1/productivity/tasks", token, Map.of(
+                "title", "O'Brien task", "dueLabel", "Today", "time", "11:00",
+                "priority", "low", "completed", false, "courseCode", "CS101"), 201);
+
+        JsonNode percent = json(call(get("/api/v1/search").param("q", "%"), token, 200));
+        assertEquals(1, percent.path("total").asInt());
+        assertEquals("Percent 100% done", percent.path("results").get(0).path("title").asText());
+
+        JsonNode quote = json(call(get("/api/v1/search").param("q", "O'Brien"), token, 200));
+        assertEquals(1, quote.path("total").asInt());
+        assertEquals("O'Brien task", quote.path("results").get(0).path("title").asText());
+
+        JsonNode injection = json(call(get("/api/v1/search").param("q", "' OR 1=1 --"), token, 200));
+        assertEquals(0, injection.path("total").asInt());
+        assertEquals(0, injection.path("results").size());
+
+        JsonNode blank = json(call(get("/api/v1/search").param("q", "   "), token, 200));
+        assertEquals(0, blank.path("total").asInt());
+        assertTrue(blank.path("results").isEmpty());
+        assertFalse(blank.path("hasMore").asBoolean());
+        assertEquals("all", blank.path("module").asText());
+        assertEquals(20, blank.path("size").asInt());
+
+        JsonNode missing = json(call(get("/api/v1/search"), token, 200));
+        assertEquals(0, missing.path("total").asInt());
+        assertTrue(missing.path("results").isEmpty());
+
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("module", "bogus"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("page", "-1"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("page", "10001"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("size", "0"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("size", "51"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x").param("page", "abc"), token, 400));
+        assertValidationError(call(get("/api/v1/search").param("q", "x".repeat(101)), token, 400));
+        assertUnauthorized(get("/api/v1/search").param("q", "Percent"));
+    }
+
+    @Test
+    void globalSearchIsUserIsolatedAndReflectsMutations() throws Exception {
+        JsonNode alice = register(uniqueEmail(), "Search Alice");
+        JsonNode bob = register(uniqueEmail(), "Search Bob");
+        String ta = token(alice);
+        String tb = token(bob);
+        String unique = "iso" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+
+        JsonNode aliceTask = postJson("/api/v1/productivity/tasks", ta, Map.of(
+                "title", "Alice task " + unique, "dueLabel", "Today", "time", "09:00",
+                "priority", "high", "completed", false, "courseCode", "CS101"), 201);
+        Map<String, Object> aliceDocument = new HashMap<>();
+        aliceDocument.put("title", "Alice doc " + unique);
+        aliceDocument.put("category", "note");
+        aliceDocument.put("folderId", "");
+        aliceDocument.put("fileName", "a.md");
+        aliceDocument.put("mimeType", "text/markdown");
+        aliceDocument.put("sizeBytes", 5);
+        aliceDocument.put("sizeLabel", "5 B");
+        aliceDocument.put("updatedAt", "Today");
+        aliceDocument.put("favorite", false);
+        aliceDocument.put("contentState", "metadata-only");
+        aliceDocument.put("summary", "a");
+        aliceDocument.put("takeawaysJson", "[]");
+        postJson("/api/v1/workspace/documents", ta, aliceDocument, 201);
+        JsonNode bobTask = postJson("/api/v1/productivity/tasks", tb, Map.of(
+                "title", "Bob task " + unique, "dueLabel", "Today", "time", "09:00",
+                "priority", "high", "completed", false, "courseCode", "CS101"), 201);
+
+        JsonNode aliceResults = json(call(get("/api/v1/search").param("q", unique).param("size", "50"), ta, 200));
+        assertEquals(2, aliceResults.path("total").asInt());
+        for (JsonNode result : aliceResults.path("results")) {
+            assertTrue(result.path("title").asText().startsWith("Alice "));
+            assertNotEquals(bobTask.path("id").asText(), result.path("id").asText());
+        }
+        JsonNode bobResults = json(call(get("/api/v1/search").param("q", unique).param("size", "50"), tb, 200));
+        assertEquals(1, bobResults.path("total").asInt());
+        assertEquals("Bob task " + unique, bobResults.path("results").get(0).path("title").asText());
+
+        String charlieToken = token(register(uniqueEmail(), "Search Charlie"));
+        JsonNode charlieResults = json(call(get("/api/v1/search").param("q", unique), charlieToken, 200));
+        assertEquals(0, charlieResults.path("total").asInt());
+        assertTrue(charlieResults.path("results").isEmpty());
+
+        assertEquals(204, mockMvc.perform(delete("/api/v1/productivity/tasks/" + aliceTask.path("id").asText())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ta)).andReturn().getResponse().getStatus());
+        JsonNode afterDelete = json(call(get("/api/v1/search").param("q", unique).param("size", "50"), ta, 200));
+        assertEquals(1, afterDelete.path("total").asInt());
+        assertEquals("document", afterDelete.path("results").get(0).path("type").asText());
+    }
+
+    private void assertModuleFilter(String token, String query, String module, int expectedTotal, String expectedRoutePrefix) throws Exception {
+        JsonNode response = json(call(get("/api/v1/search")
+                .param("q", query).param("module", module).param("size", "50"), token, 200));
+        assertEquals(expectedTotal, response.path("total").asInt(), "total for module " + module);
+        assertEquals(module, response.path("module").asText());
+        boolean sawRoute = false;
+        for (JsonNode result : response.path("results")) {
+            assertEquals(module, result.path("module").asText());
+            if (result.path("route").asText().startsWith(expectedRoutePrefix)) sawRoute = true;
+        }
+        assertTrue(sawRoute, "expected route prefix " + expectedRoutePrefix + " for module " + module);
+    }
+
+    private void assertValidationError(MvcResult result) throws Exception {
+        JsonNode body = json(result);
+        assertEquals("VALIDATION_ERROR", body.path("code").asText());
+    }
+
     // ---------------------------------------------------------------- settings
 
     @Test
@@ -689,6 +940,12 @@ class BackendApiIntegrationTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private JsonNode postJson(String path, String token, Map<String, Object> body, int expectedStatus) throws Exception {
+        return json(call(post(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)), token, expectedStatus));
+    }
 
     private String uniqueEmail() {
         return "it-" + UUID.randomUUID() + "@example.test";

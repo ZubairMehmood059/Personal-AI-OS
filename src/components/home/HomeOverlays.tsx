@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -22,12 +22,15 @@ import {
 import {
   GlassChip,
   GlassIconButton,
+  GlassOutlinedButton,
   GlassSearchField,
   LiquidGlassCard,
+  SkeletonGlassBlock,
 } from '@/components/glass';
 import { getErrorMessage } from '@/api/errors';
 import { MODULE_BY_ID, MODULE_ORDER, MODULES } from '@/data/mock-data';
-import { buildSearchEntries, SEARCH_MODULE_FILTERS, type SearchModuleFilter } from '@/lib/search';
+import { useGlobalSearch } from '@/hooks/use-global-search';
+import { SEARCH_MODULE_FILTERS, type SearchModuleFilter } from '@/lib/search';
 import {
   getActiveNotificationRecords,
   getUnreadNotificationCount,
@@ -39,11 +42,8 @@ import {
   useNotificationActions,
   useNotificationsQuery,
 } from '@/hooks/use-activity-data';
-import { useWorkspaceStore } from '@/state/workspace-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
-import { getSessionMode } from '@/services/session';
-import { useSyncStore } from '@/state/sync-store';
 
 export interface HomeOverlayProps {
   visible: boolean;
@@ -51,39 +51,19 @@ export interface HomeOverlayProps {
 }
 
 /**
- * Compact cross-module search overlay opened from the Home header.
- * Reads live workspace state and deep-links to the matching module.
+ * Global cross-module search overlay opened from the Home header.
+ * Queries the backend `/search` endpoint with debounce, module filters,
+ * pagination, cancellation, and stale-response isolation. No local workspace
+ * data is used as a fallback.
  */
 export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
   const { colors, glass, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const assistantThreads = useWorkspaceStore((state) => state.assistantThreads);
-  const productivityTasks = useWorkspaceStore((state) => state.productivityTasks);
-  const productivityReminders = useWorkspaceStore((state) => state.productivityReminders);
-  const productivityRoutines = useWorkspaceStore((state) => state.productivityRoutines);
-  const productivityNotes = useWorkspaceStore((state) => state.productivityNotes);
-  const productivityGoals = useWorkspaceStore((state) => state.productivityGoals);
-  const studyCourses = useWorkspaceStore((state) => state.studyCourses);
-  const studyAssignments = useWorkspaceStore((state) => state.studyAssignments);
-  const studyExams = useWorkspaceStore((state) => state.studyExams);
-  const studyStudyBlocks = useWorkspaceStore((state) => state.studyStudyBlocks);
-  const financeTransactions = useWorkspaceStore((state) => state.financeTransactions);
-  const financeBudgets = useWorkspaceStore((state) => state.financeBudgets);
-  const financeGoals = useWorkspaceStore((state) => state.financeGoals);
-  const careerGoals = useWorkspaceStore((state) => state.careerGoals);
-  const careerSkills = useWorkspaceStore((state) => state.careerSkills);
-  const careerRoadmap = useWorkspaceStore((state) => state.careerRoadmap);
-  const careerProjects = useWorkspaceStore((state) => state.careerProjects);
-  const careerApplications = useWorkspaceStore((state) => state.careerApplications);
-  const workspaceFolders = useWorkspaceStore((state) => state.workspaceFolders);
-  const workspaceDocuments = useWorkspaceStore((state) => state.workspaceDocuments);
-  const automationWorkflows = useWorkspaceStore((state) => state.automationWorkflows);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SearchModuleFilter>('all');
-  const backendMode = getSessionMode() === 'backend';
-  const searchSyncStatus = useSyncStore((st) => st.status);
-  const searchHydrated = useSyncStore((st) => st.hydrated);
+  const search = useGlobalSearch(query, filter, visible);
+  const trimmedQuery = query.trim();
 
   useEffect(() => {
     if (visible) {
@@ -92,83 +72,29 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
     }
   }, [visible]);
 
-  const trimmed = query.trim().toLowerCase();
-
-  const searchEntries = useMemo(
+  const groups = useMemo(
     () =>
-      buildSearchEntries({
-        assistantThreads,
-        productivityTasks,
-        productivityReminders,
-        productivityRoutines,
-        productivityNotes,
-        productivityGoals,
-        studyCourses,
-        studyAssignments,
-        studyExams,
-        studyStudyBlocks,
-        financeTransactions,
-        financeBudgets,
-        financeGoals,
-        careerGoals,
-        careerSkills,
-        careerRoadmap,
-        careerProjects,
-        careerApplications,
-        workspaceDocuments,
-        workspaceFolders,
-        automationWorkflows,
-      }),
-    [
-      assistantThreads,
-      automationWorkflows,
-      careerApplications,
-      careerGoals,
-      careerProjects,
-      careerRoadmap,
-      careerSkills,
-      financeBudgets,
-      financeGoals,
-      financeTransactions,
-      productivityGoals,
-      productivityNotes,
-      productivityReminders,
-      productivityRoutines,
-      productivityTasks,
-      studyAssignments,
-      studyCourses,
-      studyExams,
-      studyStudyBlocks,
-      workspaceDocuments,
-      workspaceFolders,
-    ],
+      MODULE_ORDER.map((moduleId) => ({
+        module: MODULE_BY_ID[moduleId],
+        entries: search.results.filter((entry) => entry.module === moduleId),
+      })).filter((group) => group.entries.length > 0),
+    [search.results],
   );
-
-  const results = useMemo(() => {
-    if (!trimmed) return [];
-    return searchEntries
-      .filter((entry) => (filter === 'all' ? true : entry.module === filter))
-      .filter((entry) =>
-        `${entry.title} ${entry.subtitle} ${entry.code} ${entry.keywords}`
-          .toLowerCase()
-          .includes(trimmed),
-      )
-      .slice(0, 30);
-  }, [filter, searchEntries, trimmed]);
-
-  const groups = useMemo(() => {
-    return MODULE_ORDER.map((moduleId) => ({
-      module: MODULE_BY_ID[moduleId],
-      entries: results.filter((entry) => entry.module === moduleId),
-    })).filter((group) => group.entries.length > 0);
-  }, [results]);
 
   const openResult = (route: string) => {
     onClose();
-    router.push(route);
+    router.push(route as any);
   };
 
   const listMaxHeight = Math.max(220, Math.min(height * 0.52, 460));
+  const hasQuery = trimmedQuery.length > 0;
+  const showLoading = hasQuery && (search.isDebouncing || search.isLoading);
+  const showError =
+    hasQuery && !showLoading && Boolean(search.error) && search.results.length === 0;
+  const errorMessage = search.error
+    ? getErrorMessage(search.error, 'Unable to search right now.')
+    : null;
+  const remaining = Math.max(0, search.total - search.results.length);
 
   return (
     <Modal
@@ -249,7 +175,7 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                {!trimmed ? (
+                {!hasQuery ? (
                   <>
                     <Text style={[styles.groupLabel, { color: colors.mutedText }]}>
                       JUMP TO A MODULE
@@ -268,7 +194,7 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
                       Search across all seven modules from one place.
                     </Text>
                   </>
-                ) : results.length === 0 ? (
+                ) : search.isUnavailable ? (
                   <View
                     style={[
                       styles.emptyState,
@@ -279,66 +205,185 @@ export function HomeSearchOverlay({ visible, onClose }: HomeOverlayProps) {
                     ]}
                   >
                     <Text style={[type.titleSmall, { color: colors.onSurface }]}>
-                      {backendMode && !searchHydrated && (searchSyncStatus === 'loading' || searchSyncStatus === 'syncing')
-                        ? 'Syncing your data from the backend. Search will include records as they load.'
-                        : `No matches for “${query.trim()}”`}
+                      Global search requires a backend session
+                    </Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+                      Sign in to search your synced modules across M1–M7.
+                    </Text>
+                  </View>
+                ) : showLoading ? (
+                  <View
+                    style={[
+                      styles.emptyState,
+                      {
+                        borderColor: glass.border,
+                        backgroundColor: withAlpha(colors.primary, isDark ? 0.1 : 0.05),
+                      },
+                    ]}
+                  >
+                    <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                      Searching your OS…
+                    </Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+                      Loading matches from your account.
+                    </Text>
+                    <View style={styles.searchSkeleton}>
+                      <SkeletonGlassBlock height={12} width="92%" />
+                      <SkeletonGlassBlock height={12} width="76%" />
+                    </View>
+                  </View>
+                ) : showError ? (
+                  <View
+                    style={[
+                      styles.emptyState,
+                      {
+                        borderColor: withAlpha(colors.error, 0.4),
+                        backgroundColor: withAlpha(colors.error, isDark ? 0.14 : 0.07),
+                      },
+                    ]}
+                  >
+                    <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                      Search failed
+                    </Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+                      {errorMessage ?? 'Unable to search right now.'}
+                    </Text>
+                    <GlassOutlinedButton
+                      label="Try again"
+                      onPress={() => {
+                        void search.refetch();
+                      }}
+                      fullWidth
+                      style={styles.searchActionButton}
+                    />
+                  </View>
+                ) : search.results.length === 0 ? (
+                  <View
+                    style={[
+                      styles.emptyState,
+                      {
+                        borderColor: glass.border,
+                        backgroundColor: withAlpha(colors.primary, isDark ? 0.1 : 0.05),
+                      },
+                    ]}
+                  >
+                    <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                      No matches for “{trimmedQuery}”
                     </Text>
                     <Text style={[type.bodySmall, { color: colors.mutedText }]}>
                       Try a different keyword, or switch the module filter to “All”.
                     </Text>
                   </View>
                 ) : (
-                  groups.map((group) => (
-                    <View key={group.module.id} style={styles.group}>
-                      <View style={styles.groupHeader}>
-                        <Text style={[styles.groupLabel, { color: colors.mutedText }]}>
-                          {group.module.code} · {group.module.name.toUpperCase()}
-                        </Text>
+                  <>
+                    <View style={styles.searchMetaRow}>
+                      <Text style={[type.labelSmall, { color: colors.mutedText }]}>
+                        SHOWING {search.results.length} OF {search.total} RESULT
+                        {search.total === 1 ? '' : 'S'}
+                      </Text>
+                      {search.isFetching && !search.isFetchingNextPage ? (
                         <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-                          {group.entries.length}
+                          UPDATING…
                         </Text>
+                      ) : null}
+                    </View>
+                    {groups.map((group) => (
+                      <View key={group.module.id} style={styles.group}>
+                        <View style={styles.groupHeader}>
+                          <Text style={[styles.groupLabel, { color: colors.mutedText }]}>
+                            {group.module.code} · {group.module.name.toUpperCase()}
+                          </Text>
+                          <Text style={[type.labelSmall, { color: colors.mutedText }]}>
+                            {group.entries.length}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.groupCard,
+                            { borderColor: glass.border, backgroundColor: glass.fill },
+                          ]}
+                        >
+                          {group.entries.map((entry, index) => (
+                            <Pressable
+                              key={`${entry.module}-${entry.type}-${entry.id}`}
+                              onPress={() => openResult(entry.route)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${entry.title}, ${group.module.fullName}`}
+                              style={({ pressed }) => [
+                                styles.resultRow,
+                                index > 0 && {
+                                  borderTopWidth: StyleSheet.hairlineWidth,
+                                  borderTopColor: colors.borderSubtle,
+                                },
+                                pressed && { opacity: 0.7 },
+                              ]}
+                            >
+                              <View style={styles.resultCopy}>
+                                <Text
+                                  style={[type.titleSmall, { color: colors.onSurface }]}
+                                  numberOfLines={1}
+                                >
+                                  {entry.title}
+                                </Text>
+                                <Text
+                                  style={[type.bodySmall, { color: colors.mutedText }]}
+                                  numberOfLines={1}
+                                >
+                                  {entry.description}
+                                </Text>
+                              </View>
+                              <ChevronRight
+                                size={16}
+                                color={colors.mutedText}
+                                strokeWidth={2}
+                              />
+                            </Pressable>
+                          ))}
+                        </View>
                       </View>
+                    ))}
+                    {search.isFetchNextPageError ? (
                       <View
                         style={[
-                          styles.groupCard,
-                          { borderColor: glass.border, backgroundColor: glass.fill },
+                          styles.emptyState,
+                          {
+                            borderColor: withAlpha(colors.error, 0.4),
+                            backgroundColor: withAlpha(colors.error, isDark ? 0.14 : 0.07),
+                          },
                         ]}
                       >
-                        {group.entries.map((entry, index) => (
-                          <Pressable
-                            key={entry.id}
-                            onPress={() => openResult(entry.route)}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${entry.title}, ${group.module.fullName}`}
-                            style={({ pressed }) => [
-                              styles.resultRow,
-                              index > 0 && {
-                                borderTopWidth: StyleSheet.hairlineWidth,
-                                borderTopColor: colors.borderSubtle,
-                              },
-                              pressed && { opacity: 0.7 },
-                            ]}
-                          >
-                            <View style={styles.resultCopy}>
-                              <Text
-                                style={[type.titleSmall, { color: colors.onSurface }]}
-                                numberOfLines={1}
-                              >
-                                {entry.title}
-                              </Text>
-                              <Text
-                                style={[type.bodySmall, { color: colors.mutedText }]}
-                                numberOfLines={1}
-                              >
-                                {entry.subtitle}
-                              </Text>
-                            </View>
-                            <ChevronRight size={16} color={colors.mutedText} strokeWidth={2} />
-                          </Pressable>
-                        ))}
+                        <Text style={[type.titleSmall, { color: colors.onSurface }]}>
+                          Could not load more results
+                        </Text>
+                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+                          Check your connection and retry the next page.
+                        </Text>
+                        <GlassOutlinedButton
+                          label="Retry load more"
+                          onPress={() => {
+                            void search.fetchNextPage();
+                          }}
+                          fullWidth
+                          style={styles.searchActionButton}
+                        />
                       </View>
-                    </View>
-                  ))
+                    ) : search.hasNextPage ? (
+                      <GlassOutlinedButton
+                        label={
+                          search.isFetchingNextPage
+                            ? 'Loading more…'
+                            : remaining > 0
+                              ? `Load more (${remaining} remaining)`
+                              : 'Load more'
+                        }
+                        onPress={() => {
+                          void search.fetchNextPage();
+                        }}
+                        disabled={search.isFetchingNextPage}
+                        fullWidth
+                      />
+                    ) : null}
+                  </>
                 )}
               </ScrollView>
             </LiquidGlassCard>
@@ -840,6 +885,19 @@ const styles = StyleSheet.create({
   resultCopy: {
     flex: 1,
     gap: 1,
+  },
+  searchMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  searchSkeleton: {
+    gap: 6,
+    marginTop: spacing.xs,
+  },
+  searchActionButton: {
+    marginTop: spacing.xs,
   },
   emptyState: {
     borderRadius: radii.medium,
