@@ -1,118 +1,77 @@
 # Security Audit
 
 Date: 2026-12-20
-Repo: `D:\p` (HEAD `f8c08fb`)
-Scope: static audit + executed tests (no code changes)
+Repo: `D:\p`
+Scope: backend auth/config/storage + mobile auth/workspace client (no secrets exposed). Batch 12 audit findings remediated in Batch 13.
 
-## Method
+## Summary
 
-- Reviewed auth/security/config/storage/controllers/services for ownership and validation patterns.
-- Ran backend test suite on real PostgreSQL (existing DB and clean DB): 22/22 PASS.
-- Did not run penetration tooling or browser/device E2E.
+| Severity | Finding | Status |
+|---|---:|---|
+| High | No auth rate limiting / brute-force / abuse controls | **Resolved (Batch 13)** |
+| High | Password reset / email verification tokens are not delivered; flows incomplete for users | **Resolved in code (SMTP delivery + resend + explicit 503 when unconfigured); real external SMTP provider NOT TESTED** |
+| High | Google sign-in endpoint is incomplete and exposed as 503 stub | **Resolved (safely disabled, 503 GOOGLE_AUTH_DISABLED, mobile UI disabled)** |
+| Medium | Refresh-token reuse is not treated as compromise (rotated/revoked token accepted path only rejects, does not revoke family/all sessions) | **Resolved (Batch 13)** |
+| Medium | Password reset does not revoke existing refresh sessions / access sessions remain valid until expiry | **Partially resolved** (refresh sessions revoked on reset; stateless access tokens still valid until 15-min expiry) |
+| Medium | Swagger/OpenAPI is publicly exposed in security config | **Resolved (Batch 13, disabled by default / denied when disabled)** |
+| Medium | S3 storage adapter exists but has not been live-verified against a real provider/bucket | Open |
+| Low | Registration conflict reveals account existence (common tradeoff) | Open (documented) |
+| Low | Forgot-password/verification responses are neutral where delivery configured; explicit 503 when SMTP not configured (non-enumerating) | Resolved/acceptable |
 
-## Strengths observed
+## Implemented controls (Batch 13)
 
-- **Stateless JWT auth** with required bearer token for `/api/v1/**` except explicit public auth/health/swagger endpoints (`SecurityConfig`).
-- **Password hashing:** BCrypt (`PasswordEncoder` bean).
-- **Refresh tokens:** random opaque token (48 bytes), SHA-256 hash stored, expiry, rotation on refresh, revocation on logout (`AuthService`).
-- **Ownership/IDOR pattern:** controllers pass `CurrentUser.id()`; sampled services (finance/productivity/assistant/activity/workspace/search) query by `id + userId` and return 404 when not found.
-- **Workspace file storage:** private server-side storage, server-generated opaque keys, filename sanitization, byte-based MIME detection, size limits, checksum, authenticated download, no public file route, no storage key/provider leak in DTO. (Verified by Batch 11 tests + live script.)
-- **Validation:** Jakarta validation on DTOs/controllers; global exception handler returns sanitized errors.
-- **SQL migrations:** Flyway enabled, `ddl-auto: validate`.
-- **Secrets:** no secrets committed in audited config files; env vars used for DB/JWT/storage/mail/AI.
+### Authentication / abuse protection
+- DB-backed fixed-window rate limiting (`auth_throttle_counters`, Flyway V5) for register/login/refresh/forgot/reset/verify/resend/google endpoints.
+- DB-backed login failure guard (`auth_login_guards`) with temporary lockout window (no permanent lockout). Applies per normalized email and per email+IP.
+- Generic login failure response remains `INVALID_CREDENTIALS` / "Invalid email or password".
+- Password reset / resend verification return neutral success message when account exists and mail is delivered; explicit `EMAIL_DELIVERY_NOT_CONFIGURED` (503) when SMTP is not configured (no fake delivery, no silent unusable tokens).
+- `429 RATE_LIMITED` with `Retry-After` header.
 
-## Findings
+### Refresh tokens / sessions
+- Refresh tokens now include `family_id` (Flyway V5). Rotation is atomic (conditional revoke of active token row).
+- Reuse of revoked/rotated refresh token revokes all active tokens in the family (independent transaction) and returns `401 SESSION_COMPROMISED`.
+- Concurrent refresh: only one rotation can succeed; losers cannot create a second valid token.
+- Logout revokes presented refresh token.
+- Password reset revokes all active refresh tokens for the user.
 
-### Critical / High
+### Email verification / password reset
+- Real SMTP delivery via Spring Mail `JavaMailSender` (`AuthMailService`).
+- Tokens are generated randomly, stored as SHA-256 hashes, expiring, single-use (`EmailVerificationToken`, `PasswordResetToken`).
+- New endpoint: `POST /api/v1/auth/resend-verification` (rate-limited, neutral response).
+- No tokens/passwords/secrets logged. SMTP failures return sanitized 503.
 
-1. **No rate limiting / brute-force protection for auth endpoints**
-   - Severity: High
-   - Evidence: no rate limiter in codebase; `/auth/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/refresh` publicly accessible.
-   - Affected files: `SecurityConfig.java`, `AuthController.java`, `AuthService.java`, `application.yml`
-   - Remediation: add per-IP and per-account rate limits, exponential backoff/temporary lockout, audit logging, WAF/gateway throttling.
+### Google sign-in
+- Disabled by design (no fake verification). Endpoint returns `503 GOOGLE_AUTH_DISABLED` with clear message.
+- Mobile UI button is disabled and labeled unavailable.
 
-2. **Password reset / email verification tokens are not delivered**
-   - Severity: High
-   - Evidence: `AuthService.createEmailVerificationToken()` saves token only; `forgotPassword()` saves token and returns delivery-required message; no mail sender integration.
-   - Affected files: `AuthService.java`, `AppProperties.java`, `application.yml`
-   - Remediation: implement mail delivery with signed links, short TTL, one-time use (already), resend throttling, and environment checks.
+### JWT / CORS / headers / config
+- JWT remains HS256 signed, issuer/audience/expiry/subject validated; secret loaded from env (`JWT_SECRET`), startup fails on weak/missing secret outside tests.
+- Stateless Bearer auth; no auth cookies.
+- CORS uses explicit `ALLOWED_ORIGINS` allowlist; startup rejects missing/blank/wildcard origins.
+- Security headers added: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` (camera/microphone/geolocation/payment disabled), CSP `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
+- Swagger/OpenAPI disabled by default; when disabled endpoints are denied.
+- Actuator exposure limited to health.
 
-3. **Google auth endpoint can be probed and is not safely feature-complete**
-   - Severity: High
-   - Evidence: endpoint exists publicly; returns 503/501 depending on config; no token verification.
-   - Affected files: `AuthService.java`, `AuthController.java`, mobile auth UI (not fully audited here)
-   - Remediation: hide behind feature flag until real Google ID token verification and account-linking policy are implemented.
+### Data/storage security (unchanged, still valid)
+- Passwords BCrypt-hashed. Refresh/reset/verification tokens SHA-256 hashed at rest.
+- Resource ownership enforced by user-scoped service/repository queries.
+- Workspace files stored outside DB via `StorageProvider`; server-generated opaque keys; authenticated download; MIME/size validation; deletion scoped.
 
-4. **Swagger/OpenAPI is public**
-   - Severity: Medium-High
-   - Evidence: permitted by security config.
-   - Affected files: `SecurityConfig.java`
-   - Remediation: disable or restrict in production.
+## Remaining security risks / gaps
 
-### Medium
+- **Real SMTP provider not configured/verified in target environment** (High ops). Local sink test passed only.
+- **Access JWT remains valid until expiry (15 min) after reset/revocation** (Medium). Refresh revocation is immediate.
+- **Public registration conflict leaks account existence** (Low, contract tradeoff).
+- **S3 adapter not live-verified** (Medium).
+- **No deployment hardening/TLS/secret-manager/runbook in repo** (High).
+- **No browser/mobile E2E security regression** (Medium).
 
-5. **Refresh token reuse not escalated**
-   - Severity: Medium
-   - Evidence: revoked/reused token returns 401 but does not revoke all sessions/token family.
-   - Affected files: `AuthService.java`, `RefreshToken.java`
-   - Remediation: revoke all user refresh tokens on reuse; log security event.
+## Evidence
 
-6. **Password reset does not revoke existing sessions**
-   - Severity: Medium
-   - Evidence: `resetPassword()` updates password and marks reset token used only.
-   - Affected files: `AuthService.java`
-   - Remediation: revoke all refresh tokens for user after password reset/change; consider access-token invalidation strategy.
+- Code: `AuthService.java`, `AuthThrottleService.java`, `LoginGuardService.java`, `AuthMailService.java`, `AuthController.java`, `SecurityConfig.java`, `AppProperties.java`, `V5__auth_security_hardening.sql`.
+- Tests: `AuthSecurityIntegrationTest` (rate limit/lockout, refresh reuse family revoke, concurrent refresh, reset revokes sessions, token invalid/expired/reuse, SMTP-not-configured 503, Google disabled, Swagger restricted), `AuthSmtpDeliveryIntegrationTest` (real local SMTP delivery + anti-enumeration).
+- Real PostgreSQL: 31/31 PASS existing DB; 31/31 PASS fresh clean DB (V1-V5).
 
-7. **No account lockout / MFA / compromised-password checks**
-   - Severity: Medium
-   - Evidence: password min length only (8); no lockout/MFA.
-   - Affected files: `AuthDtos.java`, `AuthService.java`
-   - Remediation: add password strength/breach checks and optional MFA; lockout/backoff.
+## Verdict
 
-8. **CORS is credentialed**
-   - Severity: Medium
-   - Evidence: `allowCredentials(true)` with env-provided origins. Safe only with strict origin allowlist.
-   - Affected files: `SecurityConfig.java`, `AppProperties.java`
-   - Remediation: validate origins at startup; disallow wildcard in prod; keep explicit env per environment.
-
-9. **Public health endpoint and limited observability**
-   - Severity: Medium
-   - Evidence: `/actuator/health` public; details only when authorized; no metrics/tracing.
-   - Affected files: `SecurityConfig.java`, `application.yml`
-   - Remediation: split liveness/readiness; expose minimal public liveness only if needed.
-
-10. **JWT error handling is silent**
-   - Severity: Low
-   - Evidence: `JwtAuthFilter` catches all exceptions and clears context.
-   - Affected files: `JwtAuthFilter.java`
-   - Remediation: safe debug logging/metrics by failure category.
-
-### Data protection / storage
-
-11. **Local storage root must be outside web root and backed up (operational)**
-   - Severity: Medium
-   - Evidence: local root configurable (`STORAGE_LOCAL_ROOT`); default `./data/workspace-uploads`; gitignored.
-   - Affected files: `application.yml`, `.gitignore`, storage classes
-   - Remediation: enforce non-public persistent volume, backup+restore with DB, permissions hardening.
-
-12. **S3 mode not live-verified**
-   - Severity: Medium
-   - Evidence: code exists; no real cloud test.
-   - Affected files: `S3ObjectStorage.java`, `StorageConfiguration.java`
-   - Remediation: pre-prod verification against target bucket with least-privilege IAM and blocked public access.
-
-## IDOR / ownership audit result
-
-- Sampled and pattern-reviewed controllers/services: workspace, finance, productivity, assistant, activity, study, career, automation, search, dashboard, user settings. All use authenticated principal ID and user-scoped repository lookups.
-- No endpoint found accepting client-supplied userId for resource ownership.
-- Workspace download/delete/IDOR covered by automated tests (Batch 11) and live script.
-
-## Blockers before production
-
-- Add auth rate limiting/abuse controls.
-- Complete email delivery/reset/verification flow.
-- Disable or complete Google sign-in.
-- Restrict swagger in prod.
-- Revoke sessions on password reset and harden refresh reuse.
-- Execute browser and Android E2E.
-- Live-verify production object storage and backup/restore.
+**Improved, not production-ready.** Critical auth abuse/reuse/reset-delivery control gaps were remediated in code/tests, but production SMTP/deployment hardening, S3 live verification, and device/browser E2E remain.
