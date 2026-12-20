@@ -38,6 +38,17 @@ public record AppProperties(
         String aiModel,
         String aiBaseUrl,
         String mailFrom,
-        String appPublicBaseUrl
+        String appPublicBaseUrl,
+
+        String storageProvider,
+        String storageLocalRoot,
+        long storageMaxUploadBytes,
+        String storageS3Endpoint,
+        String storageS3Region,
+        String storageS3Bucket,
+        String storageS3Prefix,
+        String storageS3AccessKey,
+        String storageS3SecretKey,
+        boolean storageS3PathStyle
 ) {
 }

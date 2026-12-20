@@ -265,22 +265,40 @@ export interface WorkspaceDocumentPreview {
 export function getWorkspaceDocumentPreview(
   document: WorkspaceDocument,
 ): WorkspaceDocumentPreview {
+  if (document.contentState === 'stored') {
+    const hasSummary = document.summary.trim().length > 0;
+    return {
+      isMetadataOnly: false,
+      summary: hasSummary
+        ? document.summary
+        : 'This file is stored securely in your Workspace. AI summary extraction is not connected yet, but you can open or download the original file.',
+      takeaways:
+        document.takeaways.length > 0
+          ? document.takeaways
+          : [
+              `Stored file: ${document.fileName ?? document.title}.`,
+              `Category: ${document.category}. Size: ${document.sizeLabel}.`,
+              'Use Open / Download to access the original file. AI extraction is not connected yet.',
+            ],
+    };
+  }
+
   if (document.contentState === 'metadata-only' || !document.summary.trim()) {
     return {
       isMetadataOnly: true,
-      summary: `Local metadata only. Workspace saved details for this document but did not store or read the file contents, so no AI summary is available yet.`,
+      summary: 'Metadata only. Workspace saved details for this document, but no file bytes are stored for this row.',
       takeaways: [
-        `Source file: ${document.fileName ?? document.title}`,
-        `Format: ${document.category}${document.mimeType ? ` (${document.mimeType})` : ''}`,
-        `Size: ${document.sizeLabel}`,
-        'File contents were not uploaded, read, or analyzed in this local build.',
+        `Recorded file: ${document.fileName ?? document.title}.`,
+        `Category: ${document.category}. Size: ${document.sizeLabel}.`,
+        'No file bytes were uploaded or stored for this metadata-only row.',
       ],
     };
   }
+
   return {
     isMetadataOnly: false,
     summary: document.summary,
-    takeaways: document.takeaways,
+    takeaways: document.takeaways.length > 0 ? document.takeaways : ['No takeaways available.'],
   };
 }
 

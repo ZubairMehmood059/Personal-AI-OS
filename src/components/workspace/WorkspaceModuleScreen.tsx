@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
 import {
@@ -57,6 +57,8 @@ import { getSessionMode } from '@/services/session';
 import { refreshBackendWorkspace } from '@/repositories/sync-engine';
 import { useSyncStore } from '@/state/sync-store';
 import { SkeletonGlassBlock } from '@/components/glass';
+import { getErrorMessage } from '@/api/errors';
+import { downloadWorkspaceDocument } from '@/api/workspace';
 
 type WorkspaceTab = 'overview' | 'explorer' | 'favorites' | 'recent';
 type CategoryFilter = 'ALL' | DocumentCategory;
@@ -104,6 +106,7 @@ export function WorkspaceModuleScreen() {
   const addWorkspaceFolder = useWorkspaceStore((state) => state.addWorkspaceFolder);
   const deleteWorkspaceFolder = useWorkspaceStore((state) => state.deleteWorkspaceFolder);
   const addWorkspaceDocument = useWorkspaceStore((state) => state.addWorkspaceDocument);
+  const insertWorkspaceDocumentFromServer = useWorkspaceStore((state) => state.insertWorkspaceDocumentFromServer);
   const updateWorkspaceDocument = useWorkspaceStore((state) => state.updateWorkspaceDocument);
   const toggleWorkspaceDocumentFavorite = useWorkspaceStore(
     (state) => state.toggleWorkspaceDocumentFavorite,
@@ -128,6 +131,8 @@ export function WorkspaceModuleScreen() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFolderId, setUploadFolderId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [openBusy, setOpenBusy] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
@@ -335,11 +340,13 @@ export function WorkspaceModuleScreen() {
   const handleUploaded = useCallback(
     (title: string) => {
       showBanner(
-        `Saved metadata for “${title}”. The file itself was not uploaded or stored.`,
+        backendMode
+          ? `Uploaded "${title}" to your private Workspace storage.`
+          : `Saved local metadata for "${title}". This session is not connected to backend file storage.`,
         'success',
       );
     },
-    [showBanner],
+    [backendMode, showBanner],
   );
 
   const handleCreatedFolder = useCallback(
@@ -349,6 +356,51 @@ export function WorkspaceModuleScreen() {
     },
     [showBanner, tab],
   );
+
+  const handleOpenFile = useCallback(async () => {
+    if (!previewDocument) return;
+    if (previewDocument.contentState !== 'stored') {
+      setOpenError('This document has no stored file. Only backend-uploaded files can be downloaded.');
+      return;
+    }
+    setOpenError(null);
+    setOpenBusy(true);
+    try {
+      const result = await downloadWorkspaceDocument(previewDocument.id);
+      const fileName = result.fileName || previewDocument.fileName || `${previewDocument.title || 'document'}`;
+      const mimeType = result.headers.get('content-type') || previewDocument.mimeType || 'application/octet-stream';
+
+      if (Platform.OS === 'web') {
+        const blob = new Blob([result.bytes], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showBanner(`Downloaded "${fileName}".`, 'success');
+        return;
+      }
+
+      const FileSystem = await import('expo-file-system');
+      const Sharing = await import('expo-sharing');
+      const safeName = fileName.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-120) || 'document';
+      const target = new FileSystem.File(FileSystem.Paths.cache, `workspace-${previewDocument.id}-${Date.now()}-${safeName}`);
+      target.write(new Uint8Array(result.bytes));
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(target.uri, { mimeType, dialogTitle: fileName });
+      } else {
+        showBanner(`File saved to ${target.uri}`, 'success');
+      }
+    } catch (e) {
+      setOpenError(getErrorMessage(e, 'The file could not be downloaded.'));
+    } finally {
+      setOpenBusy(false);
+    }
+  }, [previewDocument, showBanner]);
 
   const requestEditPreview = useCallback(() => {
     if (!previewDocument) return;
@@ -404,7 +456,9 @@ export function WorkspaceModuleScreen() {
       setPreviewId(null);
     }
     showBanner(
-      `Removed saved metadata for “${title}”. The original file on your device was not touched.`,
+      deleteDocument.contentState === 'stored'
+        ? `Deleted "${title}" and removed its stored file.`
+        : `Removed "${title}" from Workspace.`,
       'success',
     );
   }, [deleteDocument, deleteWorkspaceDocument, previewId, showBanner]);
@@ -571,7 +625,7 @@ export function WorkspaceModuleScreen() {
           </Text>
         </View>
         <GlassIconButton
-          accessibilityLabel="Add document metadata"
+          accessibilityLabel="Upload document"
           onPress={() => openUpload()}
           size={44}
           icon={<Upload size={18} color={colors.primary} strokeWidth={2.1} />}
@@ -672,7 +726,7 @@ export function WorkspaceModuleScreen() {
             : documents.length === 0
               ? renderEmptyState(
                   'No documents yet',
-                  'Add document metadata with the upload button. Files stay on your device—only the name, type, and size metadata are saved locally.',
+                  'Upload document with the upload button. Files stay on your device—only the name, type, and size metadata are saved locally.',
                   'Add document',
                   () => openUpload(),
                 )
@@ -854,8 +908,9 @@ export function WorkspaceModuleScreen() {
       >
         <Sparkles size={15} color={colors.primary} strokeWidth={2.1} />
         <Text style={[type.bodySmall, styles.localNoteText, { color: colors.mutedText }]}>
-          Workspace stores document metadata locally. Uploaded files are not uploaded, stored, or
-          analyzed in this build; sample summaries are local preview content only.
+          {backendMode
+            ? 'Files you upload are stored privately in your Workspace backend. Metadata and file access are protected by your account.'
+            : 'Local preview mode: this session is not connected to backend file storage. Sample/local metadata rows are not uploaded.'}
         </Text>
       </View>
 
@@ -867,6 +922,7 @@ export function WorkspaceModuleScreen() {
         onClose={() => setUploadOpen(false)}
         onCreateFolder={addWorkspaceFolder}
         onAddDocument={addWorkspaceDocument}
+        onInsertServerDocument={insertWorkspaceDocumentFromServer}
         onUploaded={handleUploaded}
       />
 
@@ -881,6 +937,7 @@ export function WorkspaceModuleScreen() {
         onClose={() => {
           setPreviewOpen(false);
           setPreviewId(null);
+          setOpenError(null);
         }}
         onToggleFavorite={() => {
           if (previewDocument) toggleWorkspaceDocumentFavorite(previewDocument.id);
@@ -888,6 +945,9 @@ export function WorkspaceModuleScreen() {
         onEdit={requestEditPreview}
         onDelete={requestDeletePreview}
         onAnalyze={handleAnalyze}
+        onOpenFile={handleOpenFile}
+        openBusy={openBusy}
+        openError={openError}
       />
 
       <EditDocumentSheet

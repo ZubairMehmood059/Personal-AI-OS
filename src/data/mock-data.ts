@@ -720,7 +720,7 @@ export const CAREER = {
 
 export type DocumentCategory = 'PDF' | 'NOTES' | 'SLIDES' | 'SHEETS';
 
-export type WorkspaceDocumentContentState = 'seed-preview' | 'metadata-only';
+export type WorkspaceDocumentContentState = 'seed-preview' | 'metadata-only' | 'stored';
 
 export interface WorkspaceFolder {
   id: string;
@@ -741,12 +741,14 @@ export interface WorkspaceDocument {
   lastAccessedAt?: number;
   favorite: boolean;
   /**
-   * Seed records carry a local preview summary. Picked documents are
-   * metadata-only: their file contents are never read or stored locally.
+   * Seed records may carry a local preview summary. Backend-stored documents
+   * have real uploaded bytes (`stored`). Legacy local metadata rows remain
+   * `metadata-only`.
    */
   contentState: WorkspaceDocumentContentState;
   summary: string;
   takeaways: string[];
+  checksumSha256?: string;
 }
 
 const WORKSPACE_SEED_NOW = Date.now();

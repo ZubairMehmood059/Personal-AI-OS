@@ -9,6 +9,7 @@ android/app/build/
 android/build/
 ios/build/
 backend/target/
+backend/data/
 .env
 .env.local
 .env.*.local

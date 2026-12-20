@@ -119,6 +119,7 @@ export interface WorkspaceDocumentInput {
   contentState: WorkspaceDocumentContentState;
   summary?: string;
   takeaways?: string[];
+  checksumSha256?: string;
 }
 
 export interface WorkspaceDocumentPatch {
@@ -263,6 +264,7 @@ interface WorkspaceState {
   addWorkspaceFolder: (name: string) => string | null;
   deleteWorkspaceFolder: (folderId: string) => boolean;
   addWorkspaceDocument: (input: WorkspaceDocumentInput) => string | null;
+  insertWorkspaceDocumentFromServer: (document: WorkspaceDocument) => void;
   updateWorkspaceDocument: (documentId: string, patch: WorkspaceDocumentPatch) => void;
   toggleWorkspaceDocumentFavorite: (documentId: string) => void;
   markWorkspaceDocumentAccessed: (documentId: string) => void;
@@ -1639,6 +1641,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           contentState: input.contentState,
           summary: input.summary?.trim() ?? '',
           takeaways: input.takeaways ?? [],
+          checksumSha256: input.checksumSha256,
         };
         set((current) => ({
           workspaceDocuments: [document, ...current.workspaceDocuments],
@@ -1652,6 +1655,14 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }));
         return documentId;
       },
+      insertWorkspaceDocumentFromServer: (document) =>
+        api.setState((state) => {
+          const exists = state.workspaceDocuments.some((item) => item.id === document.id);
+          const workspaceDocuments = exists
+            ? state.workspaceDocuments.map((item) => (item.id === document.id ? document : item))
+            : [document, ...state.workspaceDocuments];
+          return { workspaceDocuments };
+        }),
       updateWorkspaceDocument: (documentId, patch) =>
         set((state) => {
           const existing = state.workspaceDocuments.find((document) => document.id === documentId);

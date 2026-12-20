@@ -29,7 +29,11 @@ function mapDocument(dto: DocumentDto, local?: WorkspaceDocument, state?: any): 
   const folders: WorkspaceFolder[] = state?.workspaceFolders ?? [];
   const fallbackFolder = folders[0]?.id ?? '';
   const contentState: WorkspaceDocumentContentState =
-    dto.contentState === 'seed-preview' ? 'seed-preview' : 'metadata-only';
+    dto.contentState === 'seed-preview'
+      ? 'seed-preview'
+      : dto.contentState === 'stored'
+        ? 'stored'
+        : 'metadata-only';
   const takeaways = parseJsonArray<unknown>(dto.takeawaysJson)
     .map((entry) => asString(entry))
     .filter((entry) => entry.length > 0);
@@ -50,6 +54,7 @@ function mapDocument(dto: DocumentDto, local?: WorkspaceDocument, state?: any): 
     contentState,
     summary: asString(dto.summary),
     takeaways,
+    checksumSha256: dto.checksumSha256 ?? undefined,
   };
 }
 

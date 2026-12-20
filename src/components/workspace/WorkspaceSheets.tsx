@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   FileText,
   Folder,
   Pencil,
@@ -55,6 +57,11 @@ import type {
 } from '@/state/workspace-store';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
+import { uploadWorkspaceDocument, downloadWorkspaceDocument } from '@/api/workspace';
+import { isBackendSyncEnabled } from '@/repositories/sync-engine';
+import { getErrorMessage } from '@/api/errors';
+import type { DocumentDto } from '@/api/contracts';
+import { asString, asNumber, parseDateMs, parseJsonArray } from '@/repositories/helpers';
 
 /* ------------------------------------------------------------------------- */
 /* Shared sheet shell                                                         */
@@ -155,11 +162,11 @@ function InlineMessage({
   tone = 'error',
   children,
 }: {
-  tone?: 'error' | 'info';
+  tone?: 'error' | 'info' | 'success';
   children: React.ReactNode;
 }) {
   const { colors, isDark } = useTheme();
-  const color = tone === 'error' ? colors.error : colors.primary;
+  const color = tone === 'error' ? colors.error : tone === 'success' ? colors.success : colors.primary;
   return (
     <View
       style={[
@@ -171,7 +178,11 @@ function InlineMessage({
       ]}
       accessibilityLiveRegion="polite"
     >
-      <AlertCircle size={15} color={color} strokeWidth={2.1} />
+      {tone === 'success' ? (
+        <CheckCircle2 size={15} color={color} strokeWidth={2.1} />
+      ) : (
+        <AlertCircle size={15} color={color} strokeWidth={2.1} />
+      )}
       <Text
         style={[
           type.bodySmall,
@@ -190,6 +201,37 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   return <Text style={[styles.sectionLabel, { color: colors.mutedText }]}>{children}</Text>;
 }
 
+function mapUploadedDocument(dto: DocumentDto): WorkspaceDocument {
+  const sizeBytes = dto.sizeBytes == null ? undefined : asNumber(dto.sizeBytes);
+  const contentState =
+    dto.contentState === 'seed-preview'
+      ? 'seed-preview'
+      : dto.contentState === 'stored'
+        ? 'stored'
+        : 'metadata-only';
+  const takeaways = parseJsonArray<unknown>(dto.takeawaysJson)
+    .map((entry) => asString(entry))
+    .filter((entry) => entry.length > 0);
+  return {
+    id: asString(dto.id),
+    title: asString(dto.title) || 'Untitled document',
+    category: (['PDF', 'NOTES', 'SLIDES', 'SHEETS'].includes(asString(dto.category))
+      ? asString(dto.category)
+      : 'PDF') as DocumentCategory,
+    folderId: dto.folderId ?? '',
+    fileName: dto.fileName ?? undefined,
+    mimeType: dto.mimeType ?? undefined,
+    sizeBytes,
+    sizeLabel: asString(dto.sizeLabel) || (sizeBytes != null ? formatFileSize(sizeBytes) : 'Size unknown'),
+    updatedAt: parseDateMs(dto.updatedAt, Date.now()) ?? Date.now(),
+    favorite: Boolean(dto.favorite),
+    contentState,
+    summary: asString(dto.summary),
+    takeaways,
+    checksumSha256: dto.checksumSha256 ?? undefined,
+  };
+}
+
 /* ------------------------------------------------------------------------- */
 /* Upload document sheet                                                      */
 /* ------------------------------------------------------------------------- */
@@ -202,6 +244,7 @@ export interface UploadDocumentSheetProps {
   onClose: () => void;
   onCreateFolder: (name: string) => string | null;
   onAddDocument: (input: WorkspaceDocumentInput) => string | null;
+  onInsertServerDocument: (document: WorkspaceDocument) => void;
   onUploaded: (title: string) => void;
 }
 
@@ -210,6 +253,8 @@ interface PickedFileState {
   category: DocumentCategory;
   sizeBytes: number;
   mimeType?: string;
+  uri: string;
+  webFile?: Blob | null;
 }
 
 export function UploadDocumentSheet({
@@ -220,18 +265,23 @@ export function UploadDocumentSheet({
   onClose,
   onCreateFolder,
   onAddDocument,
+  onInsertServerDocument,
   onUploaded,
 }: UploadDocumentSheetProps) {
   const { colors, glass } = useTheme();
+  const backendMode = isBackendSyncEnabled();
   const [pickedFile, setPickedFile] = useState<PickedFileState | null>(null);
   const [title, setTitle] = useState('');
   const [folderId, setFolderId] = useState('');
   const [pickerBusy, setPickerBusy] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [folderError, setFolderError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -241,6 +291,8 @@ export function UploadDocumentSheet({
     setTitle('');
     setFolderId(fallbackFolder);
     setPickerBusy(false);
+    setUploadBusy(false);
+    setUploadProgress(null);
     setError(null);
     setStatus(null);
     setNewFolderOpen(false);
@@ -251,24 +303,24 @@ export function UploadDocumentSheet({
   }, [visible]);
 
   const handlePickFile = async () => {
-    if (pickerBusy) return;
+    if (pickerBusy || uploadBusy) return;
     setError(null);
     setStatus(null);
     setPickerBusy(true);
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: '*/*',
-        copyToCacheDirectory: false,
+        copyToCacheDirectory: Platform.OS !== 'web',
         multiple: false,
         base64: false,
       });
       if (result.canceled || !result.assets || result.assets.length === 0) {
-        setStatus('Selection cancelled. Nothing was added to Workspace.');
+        setStatus('Selection cancelled. Nothing was uploaded.');
         return;
       }
-      const asset = result.assets[0];
+      const asset = result.assets[0] as DocumentPicker.DocumentPickerAsset & { file?: File };
       if (!asset) {
-        setStatus('Selection cancelled. Nothing was added to Workspace.');
+        setStatus('Selection cancelled. Nothing was uploaded.');
         return;
       }
       const validation = validatePickedWorkspaceFile(asset);
@@ -282,12 +334,12 @@ export function UploadDocumentSheet({
         title: candidateTitle,
         fileName: validation.fileName,
         sizeBytes: validation.sizeBytes,
-        contentState: 'metadata-only',
+        contentState: backendMode ? 'stored' : 'metadata-only',
       });
       if (duplicate) {
         setPickedFile(null);
         setError(
-          `“${duplicate.title}” with the same file name and size already exists in Workspace. Duplicate files are not added.`,
+          `"${duplicate.title}" with the same file name and size already exists in Workspace. Pick a different file or keep the existing one.`,
         );
         return;
       }
@@ -296,6 +348,8 @@ export function UploadDocumentSheet({
         category: validation.category,
         sizeBytes: validation.sizeBytes,
         mimeType: validation.mimeType,
+        uri: asset.uri,
+        webFile: Platform.OS === 'web' ? (asset.file ?? null) : null,
       });
       setTitle(candidateTitle || validation.fileName);
       setFolderId((current) => {
@@ -305,9 +359,7 @@ export function UploadDocumentSheet({
       });
     } catch {
       setPickedFile(null);
-      setError(
-        'The document picker could not open the selected file on this device. Nothing was added to Workspace.',
-      );
+      setError('The document picker could not open the selected file on this device. Nothing was uploaded.');
     } finally {
       setPickerBusy(false);
     }
@@ -334,7 +386,7 @@ export function UploadDocumentSheet({
     setFolderError(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setError(null);
     const cleanTitle = title.trim();
     if (!cleanTitle) {
@@ -342,11 +394,10 @@ export function UploadDocumentSheet({
       return;
     }
     if (!pickedFile) {
-      setError('Choose a file first. Only its metadata is saved to Workspace.');
+      setError('Choose a file first.');
       return;
     }
-    const targetFolder =
-      folders.find((folder) => folder.id === folderId) ?? folders[0];
+    const targetFolder = folders.find((folder) => folder.id === folderId) ?? folders[0];
     if (!targetFolder) {
       setError('Create a folder before adding a document.');
       return;
@@ -355,50 +406,114 @@ export function UploadDocumentSheet({
       title: cleanTitle,
       fileName: pickedFile.fileName,
       sizeBytes: pickedFile.sizeBytes,
-      contentState: 'metadata-only',
+      contentState: backendMode ? 'stored' : 'metadata-only',
     });
     if (duplicate) {
-      setError(
-        `“${duplicate.title}” with the same file name and size already exists in Workspace. Duplicate files are not added.`,
-      );
+      setError(`"${duplicate.title}" with the same file name and size already exists in Workspace.`);
       return;
     }
-    const id = onAddDocument({
-      title: cleanTitle,
-      category: pickedFile.category,
-      folderId: targetFolder.id,
-      fileName: pickedFile.fileName,
-      mimeType: pickedFile.mimeType,
-      sizeBytes: pickedFile.sizeBytes,
-      sizeLabel: formatFileSize(pickedFile.sizeBytes),
-      contentState: 'metadata-only',
-      summary: '',
-      takeaways: [],
-      favorite: false,
-    });
-    if (!id) {
-      setError('Workspace could not save this document metadata. It may already exist.');
+
+    if (!backendMode) {
+      // Explicit local-preview fallback: no fake backend storage.
+      const id = onAddDocument({
+        title: cleanTitle,
+        category: pickedFile.category,
+        folderId: targetFolder.id,
+        fileName: pickedFile.fileName,
+        mimeType: pickedFile.mimeType,
+        sizeBytes: pickedFile.sizeBytes,
+        sizeLabel: formatFileSize(pickedFile.sizeBytes),
+        contentState: 'metadata-only',
+        summary: '',
+        takeaways: [],
+        favorite: false,
+      });
+      if (!id) {
+        setError('Workspace could not save this local metadata. It may already exist.');
+        return;
+      }
+      onUploaded(cleanTitle);
+      onClose();
       return;
     }
-    onUploaded(cleanTitle);
+
+    if (Platform.OS === 'web' && !pickedFile.webFile) {
+      setError('The selected file could not be read for upload. Please choose it again.');
+      return;
+    }
+
+    setUploadBusy(true);
+    setUploadProgress(0);
+    setStatus('Uploading file to your Workspace...');
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const dto = await uploadWorkspaceDocument({
+        file: {
+          uri: pickedFile.uri,
+          name: pickedFile.fileName,
+          type: pickedFile.mimeType,
+          webFile: pickedFile.webFile ?? null,
+        },
+        title: cleanTitle,
+        category: pickedFile.category,
+        folderId: targetFolder.id,
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (typeof progress.fraction === 'number') {
+            setUploadProgress(progress.fraction);
+          } else if (progress.total && progress.total > 0) {
+            setUploadProgress(Math.min(1, progress.loaded / progress.total));
+          }
+        },
+      });
+      const mapped = mapUploadedDocument(dto);
+      // Server is authoritative for storage metadata and duplicate naming.
+      mapped.folderId = mapped.folderId || targetFolder.id;
+      onInsertServerDocument(mapped);
+      onUploaded(mapped.title);
+      onClose();
+    } catch (e) {
+      const msg = getErrorMessage(e, 'The file could not be uploaded. Nothing was saved.');
+      setError(msg);
+      setStatus(null);
+    } finally {
+      abortRef.current = null;
+      setUploadBusy(false);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleClose = () => {
+    if (uploadBusy) {
+      abortRef.current?.abort();
+      return;
+    }
     onClose();
   };
+
+  const progressPct = uploadProgress == null ? null : Math.round(uploadProgress * 100);
 
   return (
     <SheetShell
       visible={visible}
-      onClose={onClose}
-      eyebrow="M6 · DIGITAL WORKSPACE"
-      title="Add document metadata"
+      onClose={handleClose}
+      eyebrow="M6 ? DIGITAL WORKSPACE"
+      title={backendMode ? 'Upload document' : 'Add local document metadata'}
       closeLabel="Close upload document sheet"
       icon={<Upload size={18} color={colors.primary} strokeWidth={2.1} />}
       footer={
         <View style={styles.footerRow}>
-          <GlassOutlinedButton label="Cancel" onPress={onClose} fullWidth style={styles.footerButton} />
+          <GlassOutlinedButton
+            label={uploadBusy ? 'Cancel upload' : 'Cancel'}
+            onPress={handleClose}
+            fullWidth
+            style={styles.footerButton}
+          />
           <GlassPrimaryButton
-            label="Save metadata"
+            label={uploadBusy ? `Uploading${progressPct == null ? '?' : ` ${progressPct}%`}` : backendMode ? 'Upload file' : 'Save metadata'}
             onPress={handleSave}
-            disabled={!pickedFile || pickerBusy}
+            disabled={!pickedFile || pickerBusy || uploadBusy}
             fullWidth
             style={styles.footerButton}
           />
@@ -409,15 +524,16 @@ export function UploadDocumentSheet({
         style={[
           styles.scopeCard,
           {
-            borderColor: withAlpha(colors.primary, 0.3),
-            backgroundColor: withAlpha(colors.primary, 0.08),
+            borderColor: withAlpha(backendMode ? colors.success : colors.primary, 0.3),
+            backgroundColor: withAlpha(backendMode ? colors.success : colors.primary, 0.08),
           },
         ]}
       >
-        <ShieldCheck size={16} color={colors.primary} strokeWidth={2.1} />
+        <ShieldCheck size={16} color={backendMode ? colors.success : colors.primary} strokeWidth={2.1} />
         <Text style={[type.bodySmall, styles.scopeText, { color: colors.onSurface }]}>
-          Local metadata only. Workspace records the file name, type and size on this device. The
-          file is not uploaded, stored in the app, or read for AI analysis.
+          {backendMode
+            ? 'The selected file is uploaded to your private Workspace storage only after you confirm. Upload progress is real, and the document appears only after the server confirms it was stored.'
+            : 'Local preview mode: this session is not connected to backend file storage, so only metadata can be saved on this device. The file is not uploaded.'}
         </Text>
       </View>
 
@@ -439,17 +555,17 @@ export function UploadDocumentSheet({
               {pickedFile.fileName}
             </Text>
             <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={1}>
-              {formatFileSize(pickedFile.sizeBytes)} · {pickedFile.mimeType ?? pickedFile.category}
+              {formatFileSize(pickedFile.sizeBytes)} ? {pickedFile.mimeType ?? pickedFile.category}
             </Text>
           </View>
-          <GlassPillBadge label="METADATA" tone="accent" />
+          <GlassPillBadge label={backendMode ? 'READY' : 'LOCAL'} tone="accent" />
         </View>
       ) : null}
 
       <GlassOutlinedButton
-        label={pickerBusy ? 'Opening picker…' : pickedFile ? 'Choose a different file' : 'Choose file'}
+        label={pickerBusy ? 'Opening picker?' : pickedFile ? 'Choose a different file' : 'Choose file'}
         onPress={handlePickFile}
-        disabled={pickerBusy}
+        disabled={pickerBusy || uploadBusy}
         fullWidth
         icon={
           pickerBusy ? (
@@ -459,6 +575,28 @@ export function UploadDocumentSheet({
           )
         }
       />
+
+      {uploadBusy ? (
+        <View style={[styles.progressCard, { borderColor: glass.border, backgroundColor: glass.fill }]}>
+          <View style={styles.progressRow}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[type.bodySmall, { color: colors.onSurface, flex: 1 }]}>
+              {progressPct == null ? 'Uploading file?' : `Uploading file? ${progressPct}%`}
+            </Text>
+          </View>
+          <View style={[styles.progressTrack, { backgroundColor: withAlpha(colors.primary, 0.14) }]}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  backgroundColor: colors.primary,
+                  width: `${Math.max(6, progressPct ?? 8)}%`,
+                },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
 
       {status ? <InlineMessage tone="info">{status}</InlineMessage> : null}
       {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
@@ -481,19 +619,14 @@ export function UploadDocumentSheet({
                 label={category}
                 compact
                 selected={pickedFile.category === category}
-                onPress={() =>
-                  setPickedFile((current) =>
-                    current ? { ...current, category } : current,
-                  )
-                }
+                onPress={() => setPickedFile((current) => (current ? { ...current, category } : current))}
               />
             ))}
           </View>
         </>
       ) : (
         <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-          The category (PDF, Notes, Slides or Sheets) is detected from the file type after you
-          choose a file.
+          The category (PDF, Notes, Slides or Sheets) is detected from the file type after you choose a file.
         </Text>
       )}
 
@@ -560,6 +693,9 @@ export interface DocumentPreviewSheetProps {
   onEdit: () => void;
   onDelete: () => void;
   onAnalyze: () => void;
+  onOpenFile: () => void;
+  openBusy?: boolean;
+  openError?: string | null;
 }
 
 export function DocumentPreviewSheet({
@@ -571,11 +707,15 @@ export function DocumentPreviewSheet({
   onEdit,
   onDelete,
   onAnalyze,
+  onOpenFile,
+  openBusy = false,
+  openError = null,
 }: DocumentPreviewSheetProps) {
   const { colors, glass } = useTheme();
   if (!document) return null;
   const preview = getWorkspaceDocumentPreview(document);
   const starColor = document.favorite ? colors.chartWarmGold : colors.mutedText;
+  const isStored = document.contentState === 'stored';
   const metaRows: { label: string; value: string }[] = [
     { label: 'Folder', value: folderName },
     { label: 'File', value: document.fileName ?? document.title },
@@ -593,12 +733,22 @@ export function DocumentPreviewSheet({
     <SheetShell
       visible={visible}
       onClose={onClose}
-      eyebrow="M6 · DOCUMENT PREVIEW"
+      eyebrow="M6 ? DOCUMENT PREVIEW"
       title={document.title}
       closeLabel="Close document preview"
       icon={<FileText size={18} color={colors.primary} strokeWidth={2.1} />}
       footer={
         <View style={styles.previewActions}>
+          {isStored ? (
+            <GlassOutlinedButton
+              label={openBusy ? 'Opening file?' : 'Open / Download file'}
+              onPress={onOpenFile}
+              disabled={openBusy}
+              fullWidth
+              icon={openBusy ? <ActivityIndicator size="small" color={colors.primary} /> : <Download size={16} color={colors.onSurface} strokeWidth={2.1} />}
+            />
+          ) : null}
+          {openError ? <InlineMessage tone="error">{openError}</InlineMessage> : null}
           <GlassPrimaryButton
             label="Analyze in AI Assistant"
             onPress={onAnalyze}
@@ -606,8 +756,7 @@ export function DocumentPreviewSheet({
             icon={<Sparkles size={16} color={colors.onPrimary} strokeWidth={2.1} />}
           />
           <Text style={[type.labelSmall, styles.actionHint, { color: colors.mutedText }]}>
-            Opens the Assistant with a prefilled prompt and this document attached. Nothing is sent
-            automatically.
+            Opens the Assistant with a prefilled prompt and this document attached. Nothing is sent automatically.
           </Text>
           <View style={styles.footerRow}>
             <GlassOutlinedButton
@@ -631,8 +780,8 @@ export function DocumentPreviewSheet({
       <View style={styles.previewTopRow}>
         <GlassPillBadge label={document.category} tone="accent" />
         <GlassPillBadge
-          label={preview.isMetadataOnly ? 'METADATA ONLY' : 'LOCAL PREVIEW'}
-          tone={preview.isMetadataOnly ? 'warning' : 'success'}
+          label={isStored ? 'STORED FILE' : preview.isMetadataOnly ? 'METADATA ONLY' : 'LOCAL PREVIEW'}
+          tone={isStored ? 'success' : preview.isMetadataOnly ? 'warning' : 'accent'}
         />
         <Pressable
           onPress={onToggleFavorite}
@@ -647,23 +796,14 @@ export function DocumentPreviewSheet({
           style={({ pressed }) => [
             styles.favoriteToggle,
             {
-              borderColor: document.favorite
-                ? withAlpha(colors.chartWarmGold, 0.45)
-                : glass.border,
-              backgroundColor: document.favorite
-                ? withAlpha(colors.chartWarmGold, 0.14)
-                : glass.fill,
+              borderColor: document.favorite ? withAlpha(colors.chartWarmGold, 0.45) : glass.border,
+              backgroundColor: document.favorite ? withAlpha(colors.chartWarmGold, 0.14) : glass.fill,
               opacity: pressed ? 0.75 : 1,
             },
           ]}
         >
           <Star size={16} color={starColor} fill={document.favorite ? starColor : 'transparent'} strokeWidth={2} />
-          <Text
-            style={[
-              type.labelSmall,
-              { color: document.favorite ? colors.chartWarmGold : colors.mutedText },
-            ]}
-          >
+          <Text style={[type.labelSmall, { color: document.favorite ? colors.chartWarmGold : colors.mutedText }]}>
             {document.favorite ? 'Favorited' : 'Favorite'}
           </Text>
         </Pressable>
@@ -682,10 +822,7 @@ export function DocumentPreviewSheet({
             ]}
           >
             <Text style={[type.labelSmall, { color: colors.mutedText }]}>{row.label}</Text>
-            <Text
-              style={[type.bodySmall, styles.metaValue, { color: colors.onSurface }]}
-              numberOfLines={2}
-            >
+            <Text style={[type.bodySmall, styles.metaValue, { color: colors.onSurface }]} numberOfLines={2}>
               {row.value}
             </Text>
           </View>
@@ -696,8 +833,8 @@ export function DocumentPreviewSheet({
         <View style={styles.blockHead}>
           <Text style={[type.titleSmall, { color: colors.onSurface }]}>AI Summary</Text>
           <GlassPillBadge
-            label={preview.isMetadataOnly ? 'NO FILE CONTENTS' : 'SAMPLE PREVIEW'}
-            tone={preview.isMetadataOnly ? 'warning' : 'accent'}
+            label={isStored ? 'FILE STORED' : preview.isMetadataOnly ? 'NO FILE CONTENTS' : 'SAMPLE PREVIEW'}
+            tone={isStored ? 'success' : preview.isMetadataOnly ? 'warning' : 'accent'}
           />
         </View>
         <Text style={[type.bodyMedium, { color: colors.onSurface }]}>{preview.summary}</Text>
@@ -708,14 +845,8 @@ export function DocumentPreviewSheet({
         <View style={styles.takeawayList}>
           {preview.takeaways.map((takeaway, index) => (
             <View key={`${index}-${takeaway}`} style={styles.takeawayRow}>
-              <CheckCircle2
-                size={15}
-                color={preview.isMetadataOnly ? colors.mutedText : colors.primary}
-                strokeWidth={2}
-              />
-              <Text style={[type.bodySmall, styles.takeawayText, { color: colors.onSurface }]}>
-                {takeaway}
-              </Text>
+              <CheckCircle2 size={15} color={preview.isMetadataOnly ? colors.mutedText : colors.primary} strokeWidth={2} />
+              <Text style={[type.bodySmall, styles.takeawayText, { color: colors.onSurface }]}>{takeaway}</Text>
             </View>
           ))}
         </View>
@@ -724,9 +855,11 @@ export function DocumentPreviewSheet({
       <View style={styles.scopeRow}>
         <ShieldCheck size={14} color={colors.success} strokeWidth={2.1} />
         <Text style={[type.labelSmall, styles.scopeText, { color: colors.mutedText }]}>
-          {preview.isMetadataOnly
-            ? 'Only the saved metadata is shown. The original file is not stored, uploaded, or analyzed by this build.'
-            : 'Bundled sample preview text. Live file storage and AI extraction are not connected yet.'}
+          {isStored
+            ? 'This file is stored privately in your Workspace backend. Download uses your authenticated session; the file is not publicly exposed.'
+            : preview.isMetadataOnly
+              ? 'Only saved metadata is shown. No file bytes were stored for this legacy/local metadata row.'
+              : 'Bundled sample preview text. Live AI extraction is not connected yet.'}
         </Text>
       </View>
     </SheetShell>
@@ -786,7 +919,7 @@ export function EditDocumentSheet({
     <SheetShell
       visible={visible && Boolean(document)}
       onClose={onClose}
-      eyebrow="M6 · EDIT METADATA"
+      eyebrow="M6 ? EDIT METADATA"
       title="Edit document details"
       closeLabel="Close edit document sheet"
       icon={<Pencil size={18} color={colors.primary} strokeWidth={2.1} />}
@@ -812,13 +945,7 @@ export function EditDocumentSheet({
       <SectionLabel>CATEGORY</SectionLabel>
       <View style={styles.chipWrap}>
         {DOCUMENT_CATEGORIES.map((option) => (
-          <GlassChip
-            key={option}
-            label={option}
-            compact
-            selected={category === option}
-            onPress={() => setCategory(option)}
-          />
+          <GlassChip key={option} label={option} compact selected={category === option} onPress={() => setCategory(option)} />
         ))}
       </View>
 
@@ -831,19 +958,11 @@ export function EditDocumentSheet({
             compact
             selected={folderId === folder.id}
             onPress={() => setFolderId(folder.id)}
-            icon={
-              <Folder
-                size={13}
-                color={folderId === folder.id ? colors.primary : colors.mutedText}
-                strokeWidth={2}
-              />
-            }
+            icon={<Folder size={13} color={folderId === folder.id ? colors.primary : colors.mutedText} strokeWidth={2} />}
           />
         ))}
       </View>
-      <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-        Editing changes saved metadata only. The original file on your device is untouched.
-      </Text>
+      <Text style={[type.bodySmall, { color: colors.mutedText }]}>Editing changes saved metadata only. Stored file bytes are not modified.</Text>
     </SheetShell>
   );
 }
@@ -860,13 +979,7 @@ export interface NewFolderSheetProps {
   onCreated: (folderId: string, name: string) => void;
 }
 
-export function NewFolderSheet({
-  visible,
-  folders,
-  onClose,
-  onCreateFolder,
-  onCreated,
-}: NewFolderSheetProps) {
+export function NewFolderSheet({ visible, folders, onClose, onCreateFolder, onCreated }: NewFolderSheetProps) {
   const { colors } = useTheme();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -900,7 +1013,7 @@ export function NewFolderSheet({
     <SheetShell
       visible={visible}
       onClose={onClose}
-      eyebrow="M6 · FOLDERS"
+      eyebrow="M6 ? FOLDERS"
       title="New folder"
       closeLabel="Close new folder sheet"
       icon={<Folder size={18} color={colors.primary} strokeWidth={2.1} />}
@@ -922,10 +1035,7 @@ export function NewFolderSheet({
         maxLength={40}
       />
       {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-      <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-        Folders group document metadata locally. Folder and document links stay intact when you
-        rename or move documents.
-      </Text>
+      <Text style={[type.bodySmall, { color: colors.mutedText }]}>Folders group document metadata. Folder and document links stay intact when you rename or move documents.</Text>
     </SheetShell>
   );
 }
@@ -943,20 +1053,13 @@ export interface ConfirmSheetProps {
   onConfirm: () => void;
 }
 
-export function ConfirmSheet({
-  visible,
-  title,
-  message,
-  confirmLabel,
-  onClose,
-  onConfirm,
-}: ConfirmSheetProps) {
+export function ConfirmSheet({ visible, title, message, confirmLabel, onClose, onConfirm }: ConfirmSheetProps) {
   const { colors } = useTheme();
   return (
     <SheetShell
       visible={visible}
       onClose={onClose}
-      eyebrow="M6 · CONFIRM"
+      eyebrow="M6 ? CONFIRM"
       title={title}
       closeLabel="Close confirmation"
       icon={<Trash2 size={18} color={colors.error} strokeWidth={2.1} />}
@@ -967,10 +1070,7 @@ export function ConfirmSheet({
             onPress={onConfirm}
             accessibilityRole="button"
             accessibilityLabel={confirmLabel}
-            style={({ pressed }) => [
-              styles.dangerButton,
-              { backgroundColor: colors.error, opacity: pressed ? 0.85 : 1 },
-            ]}
+            style={({ pressed }) => [styles.dangerButton, { backgroundColor: colors.error, opacity: pressed ? 0.85 : 1 }]}
           >
             <Trash2 size={16} color="#FFFFFF" strokeWidth={2.1} />
             <Text style={[type.labelLarge, { color: '#FFFFFF' }]}>{confirmLabel}</Text>
@@ -984,196 +1084,45 @@ export function ConfirmSheet({
 }
 
 const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 10, 18, 0.55)',
-  },
-  sheetWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  panelLimit: {
-    width: '100%',
-    maxWidth: 430,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  sheetHeaderCopy: {
-    flex: 1,
-    gap: 2,
-    minWidth: 0,
-  },
-  headerIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyebrow: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
-    letterSpacing: 1.3,
-  },
-  sheetScroll: {
-    marginTop: spacing.sm,
-  },
-  sheetScrollContent: {
-    gap: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  sheetFooter: {
-    marginTop: spacing.sm,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  footerButton: {
-    flex: 1,
-  },
-  sectionLabel: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
-    letterSpacing: 1.1,
-    marginTop: spacing.xxs,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  messageRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderRadius: radii.medium,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  messageText: {
-    flex: 1,
-  },
-  scopeCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderRadius: radii.medium,
-    padding: spacing.sm,
-  },
-  scopeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  scopeText: {
-    flex: 1,
-  },
-  pickedCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radii.medium,
-    padding: spacing.sm,
-  },
-  pickedIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pickedCopy: {
-    flex: 1,
-    gap: 2,
-    minWidth: 0,
-  },
-  newFolderBlock: {
-    gap: spacing.xs,
-  },
-  previewTopRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  favoriteToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    marginLeft: 'auto',
-  },
-  metaBox: {
-    borderWidth: 1,
-    borderRadius: radii.medium,
-    paddingHorizontal: spacing.md,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  metaValue: {
-    flex: 1,
-    textAlign: 'right',
-  },
-  block: {
-    borderWidth: 1,
-    borderRadius: radii.medium,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  blockHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    flexWrap: 'wrap',
-  },
-  takeawayList: {
-    gap: spacing.xs,
-    marginTop: 2,
-  },
-  takeawayRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  takeawayText: {
-    flex: 1,
-  },
-  previewActions: {
-    gap: spacing.xs,
-  },
-  actionHint: {
-    textAlign: 'center',
-  },
-  dangerButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderRadius: radii.medium,
-    minHeight: 46,
-    paddingHorizontal: spacing.md,
-  },
+  modalRoot: { flex: 1, backgroundColor: 'rgba(4, 10, 18, 0.55)' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: spacing.md },
+  panelLimit: { width: '100%', maxWidth: 430 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  sheetHeaderCopy: { flex: 1, gap: 2, minWidth: 0 },
+  headerIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1.3 },
+  sheetScroll: { marginTop: spacing.sm },
+  sheetScrollContent: { gap: spacing.sm, paddingBottom: spacing.xs },
+  sheetFooter: { marginTop: spacing.sm },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  footerButton: { flex: 1 },
+  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 14, letterSpacing: 1.1, marginTop: spacing.xxs },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, borderWidth: 1, borderRadius: radii.medium, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  messageText: { flex: 1 },
+  scopeCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, borderWidth: 1, borderRadius: radii.medium, padding: spacing.sm },
+  scopeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  scopeText: { flex: 1 },
+  pickedCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radii.medium, padding: spacing.sm },
+  pickedIcon: { width: 36, height: 36, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pickedCopy: { flex: 1, gap: 2, minWidth: 0 },
+  newFolderBlock: { gap: spacing.xs },
+  progressCard: { borderWidth: 1, borderRadius: radii.medium, padding: spacing.sm, gap: spacing.xs },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  progressTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 999 },
+  previewTopRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  favoriteToggle: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 5, marginLeft: 'auto' },
+  metaBox: { borderWidth: 1, borderRadius: radii.medium, paddingHorizontal: spacing.md },
+  metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs },
+  metaValue: { flex: 1, textAlign: 'right' },
+  block: { borderWidth: 1, borderRadius: radii.medium, padding: spacing.md, gap: spacing.xs },
+  blockHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
+  takeawayList: { gap: spacing.xs, marginTop: 2 },
+  takeawayRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  takeawayText: { flex: 1 },
+  previewActions: { gap: spacing.xs },
+  actionHint: { textAlign: 'center' },
+  dangerButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radii.medium, minHeight: 46, paddingHorizontal: spacing.md },
 });
+

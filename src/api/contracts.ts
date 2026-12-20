@@ -382,6 +382,7 @@ export interface DocumentDto {
   contentState?: string | null;
   summary?: string | null;
   takeawaysJson?: string | null;
+  checksumSha256?: string | null;
 }
 
 export interface DocumentRequestDto {

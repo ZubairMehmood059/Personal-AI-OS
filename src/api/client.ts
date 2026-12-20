@@ -25,6 +25,32 @@ export interface RequestOptions {
   retryOnUnauthorized?: boolean;
 }
 
+export interface UploadFileInput {
+  uri: string;
+  name: string;
+  type?: string | null;
+  /** Web document picker may provide a File/Blob. */
+  webFile?: Blob | null;
+}
+
+export interface UploadOptions {
+  fieldName?: string;
+  file: UploadFileInput;
+  fields?: Record<string, string | undefined | null>;
+  auth?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: { loaded: number; total?: number; fraction?: number }) => void;
+  retryOnUnauthorized?: boolean;
+}
+
+export interface BinaryResponse {
+  bytes: ArrayBuffer;
+  status: number;
+  headers: Headers;
+  fileName?: string;
+}
+
 export interface RefreshedSession {
   accessToken: string;
   refreshToken: string;
@@ -262,4 +288,206 @@ export function apiRequest<T>(path: string, options: RequestOptions = {}): Promi
 /** Convenience wrapper for public endpoints (no Bearer, no refresh attempt). */
 export function publicRequest<T>(path: string, options: Omit<RequestOptions, 'auth'> = {}): Promise<T> {
   return apiRequest<T>(path, { ...options, auth: false, retryOnUnauthorized: false });
+}
+
+function filenameFromContentDisposition(value: string | null): string | undefined {
+  if (!value) return undefined;
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(value);
+  if (utf8?.[1]) {
+    try {
+      return decodeURIComponent(utf8[1].replace(/"/g, '').trim());
+    } catch {
+      return utf8[1].replace(/"/g, '').trim();
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(value);
+  return plain?.[1]?.trim() || undefined;
+}
+
+function shouldRetryAuth(status: number, payload: ApiErrorPayload | null, options: { auth: boolean; retryOnUnauthorized: boolean; hasRetried: boolean }): boolean {
+  const rejectedToken = status === 401 || (status === 403 && !payload?.code);
+  return options.auth && options.retryOnUnauthorized && !options.hasRetried && rejectedToken;
+}
+
+export async function downloadBinary(
+  path: string,
+  options: { auth?: boolean; timeoutMs?: number; signal?: AbortSignal; retryOnUnauthorized?: boolean } = {},
+  hasRetried = false,
+): Promise<BinaryResponse> {
+  const {
+    auth = true,
+    timeoutMs = getApiTimeoutMs(),
+    signal,
+    retryOnUnauthorized = true,
+  } = options;
+
+  const accessToken = auth ? authBridge?.getAccessToken() ?? null : null;
+  const headers: Record<string, string> = { Accept: '*/*' };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await performFetch(buildUrl(path), { method: 'GET', headers }, timeoutMs, signal);
+  const contentType = response.headers.get('content-type') ?? '';
+
+  if (!response.ok) {
+    const text = contentType.includes('application/json') ? await response.text().catch(() => '') : '';
+    const payload = parseJsonSafely<ApiErrorPayload>(text);
+    const error = apiErrorFromPayload(response.status, payload);
+    if (shouldRetryAuth(response.status, payload, { auth, retryOnUnauthorized, hasRetried })) {
+      await refreshSession();
+      return downloadBinary(path, options, true);
+    }
+    throw error;
+  }
+
+  const bytes = await response.arrayBuffer();
+  return {
+    bytes,
+    status: response.status,
+    headers: response.headers,
+    fileName: filenameFromContentDisposition(response.headers.get('content-disposition')),
+  };
+}
+
+export function uploadMultipart<T>(
+  path: string,
+  options: UploadOptions,
+  hasRetried = false,
+): Promise<T> {
+  const {
+    fieldName = 'file',
+    file,
+    fields = {},
+    auth = true,
+    timeoutMs = getApiTimeoutMs(),
+    signal,
+    onProgress,
+    retryOnUnauthorized = true,
+  } = options;
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+    let timedOut = false;
+    let canceled = false;
+
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+    const succeed = (value: T) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    };
+
+    const onAbort = () => {
+      canceled = true;
+      try {
+        xhr.abort();
+      } catch {
+        // ignore
+      }
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        reject(canceledError());
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    xhr.open('POST', buildUrl(path));
+    xhr.timeout = timeoutMs;
+    xhr.responseType = 'text';
+    xhr.setRequestHeader('Accept', 'application/json');
+
+    const accessToken = auth ? authBridge?.getAccessToken() ?? null : null;
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (!onProgress) return;
+      const total = event.lengthComputable ? event.total : undefined;
+      const fraction = total && total > 0 ? Math.min(1, event.loaded / total) : undefined;
+      onProgress({ loaded: event.loaded, total, fraction });
+    };
+
+    xhr.onerror = () => fail(networkError());
+    xhr.ontimeout = () => {
+      timedOut = true;
+      fail(timeoutError());
+    };
+    xhr.onabort = () => {
+      if (timedOut) return;
+      fail(canceledError());
+    };
+    xhr.onload = async () => {
+      const status = xhr.status;
+      const text = typeof xhr.response === 'string' ? xhr.response : '';
+      const payload = parseJsonSafely<ApiErrorPayload>(text);
+
+      if (status >= 200 && status < 300) {
+        if (!text) {
+          succeed(undefined as T);
+          return;
+        }
+        const parsed = parseJsonSafely<T>(text);
+        if (parsed === null) {
+          fail(invalidResponseError(status));
+          return;
+        }
+        succeed(parsed);
+        return;
+      }
+
+      const error = apiErrorFromPayload(status, payload);
+      if (shouldRetryAuth(status, payload, { auth, retryOnUnauthorized, hasRetried })) {
+        try {
+          await refreshSession();
+          const retried = await uploadMultipart<T>(path, options, true);
+          succeed(retried);
+        } catch (retryError) {
+          fail(retryError);
+        }
+        return;
+      }
+      fail(error);
+    };
+
+    try {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) {
+        if (value == null) continue;
+        form.append(key, value);
+      }
+
+      if (file.webFile) {
+        form.append(fieldName, file.webFile, file.name);
+      } else {
+        // React Native / Expo FormData file shape.
+        form.append(
+          fieldName,
+          {
+            uri: file.uri,
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+          } as unknown as Blob,
+        );
+      }
+
+      xhr.send(form);
+    } catch (error) {
+      if (canceled) {
+        fail(canceledError());
+      } else {
+        fail(networkError(error));
+      }
+    }
+  });
 }
