@@ -73,3 +73,22 @@ app:
   storage-s3-access-key: ${STORAGE_S3_ACCESS_KEY:}
   storage-s3-secret-key: ${STORAGE_S3_SECRET_KEY:}
   storage-s3-path-style: ${STORAGE_S3_PATH_STYLE:false}
+  auth-rate-limit-enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+  auth-login-max-failures: ${AUTH_LOGIN_MAX_FAILURES:10}
+  auth-login-failure-window-seconds: ${AUTH_LOGIN_FAILURE_WINDOW_SECONDS:900}
+  auth-login-lock-seconds: ${AUTH_LOGIN_LOCK_SECONDS:900}
+  auth-rate-limit-login-per-ip: ${AUTH_RATE_LIMIT_LOGIN_PER_IP:20}
+  auth-rate-limit-register-per-ip: ${AUTH_RATE_LIMIT_REGISTER_PER_IP:10}
+  auth-rate-limit-forgot-per-ip: ${AUTH_RATE_LIMIT_FORGOT_PER_IP:10}
+  auth-rate-limit-reset-per-ip: ${AUTH_RATE_LIMIT_RESET_PER_IP:10}
+  auth-rate-limit-verify-per-ip: ${AUTH_RATE_LIMIT_VERIFY_PER_IP:20}
+  auth-rate-limit-refresh-per-ip: ${AUTH_RATE_LIMIT_REFRESH_PER_IP:60}
+  auth-rate-limit-window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:900}
+  swagger-enabled: ${SWAGGER_ENABLED:false}
+  expose-error-details: ${EXPOSE_ERROR_DETAILS:false}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}

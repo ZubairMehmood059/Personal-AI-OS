@@ -49,6 +49,20 @@ public record AppProperties(
         String storageS3Prefix,
         String storageS3AccessKey,
         String storageS3SecretKey,
-        boolean storageS3PathStyle
+        boolean storageS3PathStyle,
+
+        boolean authRateLimitEnabled,
+        int authLoginMaxFailures,
+        int authLoginFailureWindowSeconds,
+        int authLoginLockSeconds,
+        int authRateLimitLoginPerIp,
+        int authRateLimitRegisterPerIp,
+        int authRateLimitForgotPerIp,
+        int authRateLimitResetPerIp,
+        int authRateLimitVerifyPerIp,
+        int authRateLimitRefreshPerIp,
+        int authRateLimitWindowSeconds,
+        boolean swaggerEnabled,
+        boolean exposeErrorDetails
 ) {
 }

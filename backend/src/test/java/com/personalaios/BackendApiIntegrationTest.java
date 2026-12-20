@@ -88,8 +88,8 @@ class BackendApiIntegrationTest {
         JsonNode google = json(call(post("/api/v1/auth/google")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"idToken\":\"fake-google-token\"}"), null, 503));
-        assertTrue(google.path("code").asText().startsWith("GOOGLE_AUTH"));
-        assertTrue(google.path("message").asText().toLowerCase().contains("no fake"));
+        assertEquals("GOOGLE_AUTH_DISABLED", google.path("code").asText());
+        assertTrue(google.path("message").asText().toLowerCase().contains("unavailable"));
     }
 
     @Test
@@ -104,20 +104,26 @@ class BackendApiIntegrationTest {
         assertEquals(200, mockMvc.perform(get("/api/v1/users/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessFromRefresh)).andReturn().getResponse().getStatus());
 
+        // Reuse of rotated token must revoke the entire family (security hardening).
         JsonNode reused = json(call(refreshRequest(r1), null, 401));
-        assertEquals("INVALID_REFRESH_TOKEN", reused.path("code").asText());
+        assertEquals("SESSION_COMPROMISED", reused.path("code").asText());
 
-        JsonNode secondRefresh = json(call(refreshRequest(r2), null, 200));
-        String r3 = secondRefresh.path("refreshToken").asText();
-        assertNotEquals(r2, r3);
+        // r2 belongs to the same family and must also be revoked.
+        JsonNode r2AfterReuse = json(call(refreshRequest(r2), null, 401));
+        assertTrue("INVALID_REFRESH_TOKEN".equals(r2AfterReuse.path("code").asText())
+                || "SESSION_COMPROMISED".equals(r2AfterReuse.path("code").asText()));
 
+        // Fresh login creates a new family; logout revokes that token.
+        JsonNode login = json(call(loginRequest(registered.path("user").path("email").asText(), PASSWORD), null, 200));
+        String r3 = login.path("refreshToken").asText();
         JsonNode logout = json(call(post("/api/v1/auth/logout")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("refreshToken", r3))), accessFromRefresh, 200));
+                .content(objectMapper.writeValueAsString(Map.of("refreshToken", r3))), login.path("accessToken").asText(), 200));
         assertEquals("Logged out.", logout.path("message").asText());
 
         JsonNode afterLogout = json(call(refreshRequest(r3), null, 401));
-        assertEquals("INVALID_REFRESH_TOKEN", afterLogout.path("code").asText());
+        assertTrue("INVALID_REFRESH_TOKEN".equals(afterLogout.path("code").asText())
+                || "SESSION_COMPROMISED".equals(afterLogout.path("code").asText()));
     }
 
     // --------------------------------------------------------------- isolation

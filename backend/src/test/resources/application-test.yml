@@ -4,3 +4,6 @@ spring:
 
 app:
   storage-local-root: ${STORAGE_LOCAL_ROOT:target/test-uploads}
+  auth-rate-limit-enabled: false
+  swagger-enabled: false
+  expose-error-details: false

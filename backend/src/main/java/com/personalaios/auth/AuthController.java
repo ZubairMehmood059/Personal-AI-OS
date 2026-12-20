@@ -1,6 +1,7 @@
 package com.personalaios.auth;
 
 import com.personalaios.auth.dto.AuthDtos.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -12,13 +13,13 @@ public class AuthController {
     public AuthController(AuthService authService) { this.authService = authService; }
 
     @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) { return authService.register(request); }
+    public AuthResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) { return authService.register(request, clientIp(http)); }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) { return authService.login(request); }
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) { return authService.login(request, clientIp(http)); }
 
     @PostMapping("/refresh")
-    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) { return authService.refresh(request); }
+    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request, HttpServletRequest http) { return authService.refresh(request, clientIp(http)); }
 
     @PostMapping("/logout")
     public MessageResponse logout(@RequestBody(required = false) RefreshRequest request) {
@@ -27,14 +28,24 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) { return authService.forgotPassword(request); }
+    public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) { return authService.forgotPassword(request, clientIp(http)); }
 
     @PostMapping("/reset-password")
-    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) { return authService.resetPassword(request); }
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest http) { return authService.resetPassword(request, clientIp(http)); }
 
     @PostMapping("/verify-email")
-    public MessageResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request) { return authService.verifyEmail(request); }
+    public MessageResponse verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest http) { return authService.verifyEmail(request, clientIp(http)); }
+
+    @PostMapping("/resend-verification")
+    public MessageResponse resendVerification(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) { return authService.resendVerification(request, clientIp(http)); }
 
     @PostMapping("/google")
-    public AuthResponse google(@Valid @RequestBody GoogleAuthRequest request) { return authService.googleSignIn(request); }
+    public AuthResponse google(@Valid @RequestBody GoogleAuthRequest request, HttpServletRequest http) { return authService.googleSignIn(request, clientIp(http)); }
+
+    private String clientIp(HttpServletRequest request) {
+        // Use direct remote address only. X-Forwarded-For is trusted only when a deployment
+        // terminates TLS/proxying; configuring that is deployment-specific and out of scope.
+        String ip = request.getRemoteAddr();
+        return (ip == null || ip.isBlank()) ? "unknown" : ip.trim();
+    }
 }

@@ -33,8 +33,8 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
     if (loading) return;
     setNotice(
       getSessionMode() === 'backend'
-        ? 'Google Sign-In is unavailable in this build: no Google OAuth client or token provider is configured. Use email and password.'
-        : 'Google Sign-In is unavailable in developer preview mode. Use email and password.',
+        ? 'Google sign-in is disabled in this build until secure server-side verification is configured. Use email and password.'
+        : 'Google sign-in is disabled in developer preview mode. Use email and password.',
     );
   };
 
@@ -53,7 +53,7 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${actionLabel} with Google`}
-        accessibilityHint="Google Sign-In is not available in this build. Use email and password."
+        accessibilityHint="Google sign-in is disabled. Use email and password."
         disabled={loading}
         onPress={handleGooglePress}
         style={({ pressed }) => [
@@ -68,12 +68,12 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
         <View style={styles.iconSlot}>
           {loading ? <ActivityIndicator size="small" color={colors.primary} /> : <GoogleLogo />}
         </View>
-        <Text style={[styles.buttonLabel, { color: colors.onSurface }]}>{actionLabel} with Google</Text>
+        <Text style={[styles.buttonLabel, { color: colors.onSurface }]}>{actionLabel} with Google (disabled)</Text>
         <View style={styles.iconSlot} />
       </Pressable>
 
       <Text style={[type.labelSmall, styles.previewLabel, { color: colors.mutedText }]}>
-        Google Sign-In is not available in this build. Use email and password.
+        Google sign-in is disabled. Use email and password.
       </Text>
 
       {notice ? (
