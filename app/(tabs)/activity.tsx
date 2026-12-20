@@ -1,645 +1,257 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Bell, Trash2, Undo2 } from 'lucide-react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Bell, CheckCheck, Clock3, ExternalLink, RefreshCw, Trash2, Undo2 } from 'lucide-react-native';
 
-import {
-  GlassChip,
-  GlassPillBadge,
-  GlassSegmentedControl,
-  LiquidGlassCard,
-} from '@/components/glass';
+import { GlassChip, GlassIconButton, GlassPillBadge, LiquidGlassCard } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
-import { MODULES, type ModuleId } from '@/data/mock-data';
-import { formatRelativeTime } from '@/lib/activity';
-import {
-  getActiveNotifications,
-  getUnreadNotificationCount,
-  isNotificationUnread,
-  useWorkspaceStore,
-} from '@/state/workspace-store';
+import { useAuthStore } from '@/state/auth-store';
+import { dismissNotificationApi, fetchActivity, fetchNotifications, setNotificationRead } from '@/api/activity';
+import { getErrorMessage } from '@/api/errors';
 import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type TimelineView = 'log' | 'notifications';
-type ModuleFilter = 'all' | ModuleId;
 
-const FILTER_OPTIONS: readonly { value: ModuleFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  ...MODULES.map((module) => ({ value: module.id as ModuleFilter, label: module.code })),
-];
-
-const FILTER_MODULE_NAME: Record<ModuleFilter, string> = {
-  all: 'all modules',
-  assistant: 'AI Assistant',
-  finance: 'Personal Finance',
-  productivity: 'Life & Productivity',
-  study: 'Study & Education',
-  career: 'Career & Growth',
-  workspace: 'Digital Workspace',
-  automation: 'Automation Engine',
+type ActivityItem = {
+  id: string;
+  moduleCode: string;
+  moduleLabel: string;
+  title: string;
+  detail: string;
+  createdAt: string;
 };
 
-function resolveInitialView(viewParam: string | undefined): TimelineView {
-  return viewParam === 'notifications' ? 'notifications' : 'log';
+type NotificationItem = {
+  id: string;
+  code: string;
+  title: string;
+  body: string;
+  moduleCode: string;
+  route: string;
+  timeLabel: string;
+  read: boolean;
+  dismissed: boolean;
+};
+
+const MODULE_LABELS: Record<string, string> = {
+  M1: 'AI Assistant',
+  M2: 'Finance',
+  M3: 'Productivity',
+  M4: 'Study',
+  M5: 'Career',
+  M6: 'Workspace',
+  M7: 'Automation',
+};
+
+function formatWhen(iso?: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString();
+}
+
+function moduleTone(moduleCode: string) {
+  switch (moduleCode) {
+    case 'M2': return 'success' as const;
+    case 'M3': return 'warning' as const;
+    case 'M4': return 'accent' as const;
+    case 'M5': return 'default' as const;
+    case 'M6': return 'default' as const;
+    case 'M7': return 'warning' as const;
+    default: return 'accent' as const;
+  }
 }
 
 export default function ActivityScreen() {
-  const { colors, glass, isDark } = useTheme();
+  const { colors, isDark } = useTheme();
+  const router = useRouter();
+  const isAuthenticated = useAuthStore((s) => s.status === 'authenticated');
   const params = useLocalSearchParams<{ view?: string }>();
   const viewParam = Array.isArray(params.view) ? params.view[0] : params.view;
+  const [view, setView] = useState<TimelineView>(viewParam === 'notifications' ? 'notifications' : 'log');
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const mounted = useRef(true);
 
-  const activityLog = useWorkspaceStore((state) => state.activityLog);
-  const undoActivity = useWorkspaceStore((state) => state.undoActivity);
-  const readIds = useWorkspaceStore((state) => state.readNotificationIds);
-  const dismissedIds = useWorkspaceStore((state) => state.dismissedNotificationIds);
-  const markNotificationRead = useWorkspaceStore((state) => state.markNotificationRead);
-  const markAllNotificationsRead = useWorkspaceStore((state) => state.markAllNotificationsRead);
-  const dismissNotification = useWorkspaceStore((state) => state.dismissNotification);
-  const restoreNotification = useWorkspaceStore((state) => state.restoreNotification);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (viewParam === 'notifications' || viewParam === 'log') setView(viewParam); }, [viewParam]);
 
-  const [view, setView] = useState<TimelineView>(() => resolveInitialView(viewParam));
-  const [filter, setFilter] = useState<ModuleFilter>('all');
-  const [now, setNow] = useState(() => Date.now());
-  const [dismissedNotice, setDismissedNotice] = useState<{ id: string; title: string } | null>(
-    null,
-  );
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (viewParam === 'notifications' || viewParam === 'log') {
-      setView(viewParam);
+  const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    if (!isAuthenticated) {
+      setActivity([]); setNotifications([]); setError(null); return;
     }
-  }, [viewParam]);
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-    },
-    [],
-  );
-
-  const activeNotifications = useMemo(
-    () => getActiveNotifications(dismissedIds),
-    [dismissedIds],
-  );
-  const unreadCount = useMemo(
-    () => getUnreadNotificationCount(readIds, dismissedIds),
-    [readIds, dismissedIds],
-  );
-
-  const segmentOptions = useMemo(
-    () => [
-      { value: 'log' as const, label: 'Activity Log' },
-      { value: 'notifications' as const, label: `Notifications (${unreadCount})` },
-    ],
-    [unreadCount],
-  );
-
-  const entries = useMemo(
-    () =>
-      filter === 'all'
-        ? activityLog
-        : activityLog.filter((entry) => entry.module === filter),
-    [activityLog, filter],
-  );
-
-  const handleUndoActivity = useCallback(
-    (entryId: string) => {
-      undoActivity(entryId);
-    },
-    [undoActivity],
-  );
-
-  const handleDismissNotification = useCallback(
-    (notification: { id: string; title: string }) => {
-      dismissNotification(notification.id);
-      setDismissedNotice({ id: notification.id, title: notification.title });
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = setTimeout(() => {
-        setDismissedNotice(null);
-        dismissTimerRef.current = null;
-      }, 5000);
-    },
-    [dismissNotification],
-  );
-
-  const handleUndoDismiss = useCallback(() => {
-    if (!dismissedNotice) return;
-    restoreNotification(dismissedNotice.id);
-    setDismissedNotice(null);
-    if (dismissTimerRef.current) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
+    if (mode === 'refresh') setRefreshing(true); else setLoading(true);
+    setError(null);
+    try {
+      const [a, n] = await Promise.all([fetchActivity(), fetchNotifications()]);
+      if (!mounted.current) return;
+      setActivity((a as any[]).map((x) => ({ id: String(x.id), moduleCode: String(x.moduleCode || ''), moduleLabel: String(x.moduleLabel || MODULE_LABELS[String(x.moduleCode)] || x.moduleCode || 'Module'), title: String(x.title || ''), detail: String(x.detail || ''), createdAt: String(x.createdAt || '') })));
+      setNotifications((n as any[]).map((x) => ({ id: String(x.id), code: String(x.code || ''), title: String(x.title || ''), body: String(x.body || ''), moduleCode: String(x.moduleCode || ''), route: String(x.route || ''), timeLabel: String(x.timeLabel || ''), read: Boolean(x.read), dismissed: Boolean(x.dismissed) })));
+    } catch (e) {
+      if (!mounted.current) return;
+      setError(getErrorMessage(e, 'Unable to load activity right now.'));
+    } finally {
+      if (mounted.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [dismissedNotice, restoreNotification]);
+  }, [isAuthenticated]);
 
-  const openNotification = useCallback(
-    (id: string, route: string) => {
-      markNotificationRead(id);
-      router.push(route);
-    },
-    [markNotificationRead],
-  );
+  useEffect(() => { void load('initial'); }, [load]);
 
-  const isLogView = view === 'log';
+  const activeNotifications = useMemo(() => notifications.filter((n) => !n.dismissed), [notifications]);
+  const unreadCount = useMemo(() => activeNotifications.filter((n) => !n.read).length, [activeNotifications]);
+
+  const onMarkRead = async (id: string, read: boolean) => {
+    setBusyId(id);
+    try {
+      const updated = await setNotificationRead(id, read);
+      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: Boolean((updated as any).read), dismissed: Boolean((updated as any).dismissed) } : n));
+    } catch (e) { setError(getErrorMessage(e, 'Unable to update notification.')); }
+    finally { setBusyId(null); }
+  };
+
+  const onMarkAllRead = async () => {
+    const unread = activeNotifications.filter((n) => !n.read);
+    if (unread.length === 0) return;
+    setBusyId('all');
+    try {
+      await Promise.all(unread.map((n) => setNotificationRead(n.id, true)));
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch (e) { setError(getErrorMessage(e, 'Unable to mark all notifications as read.')); }
+    finally { setBusyId(null); }
+  };
+
+  const onDismiss = async (id: string) => {
+    setBusyId(id);
+    try {
+      await dismissNotificationApi(id);
+      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, dismissed: true } : n));
+    } catch (e) { setError(getErrorMessage(e, 'Unable to dismiss notification.')); }
+    finally { setBusyId(null); }
+  };
+
+  const onOpenRoute = (route: string) => {
+    if (!route) return;
+    router.push(route as any);
+  };
 
   return (
-    <Screen>
-      <View style={styles.headerRow}>
-        <View style={styles.header}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>SYSTEM TIMELINE</Text>
-          <Text style={[type.displaySmall, { color: colors.onSurface }]}>
-            {isLogView ? 'Activity History' : 'Notifications'}
-          </Text>
+    <Screen scroll={false}>
+      <View style={styles.header}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[type.headlineMedium, { color: colors.onSurface }]}>Activity</Text>
+          <Text style={[type.bodySmall, { color: colors.mutedText }]}>Backend-synced history and notifications for your account.</Text>
         </View>
-        {!isLogView ? (
-          <Pressable
-            onPress={markAllNotificationsRead}
-            disabled={unreadCount === 0}
-            accessibilityRole="button"
-            accessibilityLabel="Mark all notifications read"
-            accessibilityState={{ disabled: unreadCount === 0 }}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.markAllButton,
-              pressed && { opacity: 0.65 },
-              unreadCount === 0 && { opacity: 0.4 },
-            ]}
-          >
-            <Text style={[type.labelLarge, { color: colors.primary }]}>Mark All Read</Text>
-          </Pressable>
-        ) : null}
+        <GlassIconButton accessibilityLabel="Refresh activity" onPress={() => { void load('refresh'); }} icon={<RefreshCw size={18} color={colors.onSurface} strokeWidth={2} />} />
       </View>
 
-      <GlassSegmentedControl
-        options={segmentOptions}
-        value={view}
-        onChange={setView}
-        style={styles.segment}
-      />
+      <View style={styles.tabs}>
+        <GlassChip label="Activity Log" selected={view === 'log'} onPress={() => setView('log')} />
+        <GlassChip label={`Notifications${unreadCount > 0 ? ` (${unreadCount})` : ''}`} selected={view === 'notifications'} onPress={() => setView('notifications')} />
+      </View>
 
-      {dismissedNotice ? (
-        <LiquidGlassCard
-          padding={spacing.sm}
-          radius={radii.medium}
-          elevated
-          style={[styles.undoToast, { borderColor: withAlpha(colors.primary, 0.4) }]}
-        >
-          <View style={styles.undoToastRow} accessibilityLiveRegion="polite">
-            <Text
-              style={[type.bodySmall, styles.undoToastText, { color: colors.onSurface }]}
-              numberOfLines={2}
-            >
-              Dismissed “{dismissedNotice.title}”
-            </Text>
-            <Pressable
-              onPress={handleUndoDismiss}
-              accessibilityRole="button"
-              accessibilityLabel="Undo dismiss notification"
-              hitSlop={8}
-              style={({ pressed }) => [styles.inlineUndo, pressed && { opacity: 0.6 }]}
-            >
-              <Undo2 size={13} color={colors.primary} strokeWidth={2.2} />
-              <Text style={[type.labelMedium, { color: colors.primary }]}>Undo</Text>
-            </Pressable>
-          </View>
+      {error ? (
+        <LiquidGlassCard padding={spacing.md} radius={radii.medium} style={{ marginBottom: spacing.sm }}>
+          <Text style={[type.bodySmall, { color: colors.error }]}>{error}</Text>
+          <Pressable accessibilityRole="button" onPress={() => { void load('initial'); }} style={{ marginTop: 8 }}><Text style={[type.labelMedium, { color: colors.primary }]}>Retry</Text></Pressable>
         </LiquidGlassCard>
       ) : null}
 
-      {isLogView ? (
-        <ActivityLogView
-          entries={entries}
-          filter={filter}
-          onFilterChange={setFilter}
-          now={now}
-          onUndo={handleUndoActivity}
-        />
-      ) : (
-        <NotificationsView
-          notifications={activeNotifications}
-          readIds={readIds}
-          unreadCount={unreadCount}
-          onOpen={openNotification}
-          onDismiss={handleDismissNotification}
-        />
-      )}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load('refresh'); }} tintColor={colors.primary} />}
+      >
+        {loading ? (
+          <LiquidGlassCard padding={spacing.lg} radius={radii.medium}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>Loading…</Text></LiquidGlassCard>
+        ) : null}
+
+        {!loading && view === 'log' ? (
+          activity.length === 0 ? (
+            <LiquidGlassCard padding={spacing.lg} radius={radii.medium}>
+              <Text style={[type.titleSmall, { color: colors.onSurface }]}>No activity yet</Text>
+              <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: 4 }]}>Activity appears here when backend operations are recorded.</Text>
+            </LiquidGlassCard>
+          ) : (
+            activity.map((item) => (
+              <LiquidGlassCard key={item.id} padding={spacing.md} radius={radii.medium}>
+                <View style={styles.rowTop}>
+                  <GlassPillBadge label={item.moduleLabel || MODULE_LABELS[item.moduleCode] || item.moduleCode || 'Module'} tone={moduleTone(item.moduleCode)} />
+                  <Text style={[type.labelSmall, { color: colors.mutedText }]}>{formatWhen(item.createdAt)}</Text>
+                </View>
+                <Text style={[type.titleSmall, { color: colors.onSurface, marginTop: 6 }]}>{item.title}</Text>
+                {item.detail ? <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: 4 }]}>{item.detail}</Text> : null}
+              </LiquidGlassCard>
+            ))
+          )
+        ) : null}
+
+        {!loading && view === 'notifications' ? (
+          <>
+            <View style={styles.notifActions}>
+              <Text style={[type.bodySmall, { color: colors.mutedText }]}>{activeNotifications.length} notification{activeNotifications.length === 1 ? '' : 's'}{unreadCount > 0 ? `, ${unreadCount} unread` : ''}</Text>
+              <Pressable accessibilityRole="button" disabled={busyId === 'all' || unreadCount === 0} onPress={() => { void onMarkAllRead(); }}>
+                <Text style={[type.labelMedium, { color: unreadCount === 0 ? colors.mutedText : colors.primary }]}>Mark all read</Text>
+              </Pressable>
+            </View>
+            {activeNotifications.length === 0 ? (
+              <LiquidGlassCard padding={spacing.lg} radius={radii.medium}>
+                <View style={{ alignItems: 'flex-start', gap: 8 }}>
+                  <Bell size={20} color={colors.mutedText} />
+                  <Text style={[type.titleSmall, { color: colors.onSurface }]}>No notifications</Text>
+                  <Text style={[type.bodySmall, { color: colors.mutedText }]}>You’re all caught up. Backend notifications will appear here.</Text>
+                </View>
+              </LiquidGlassCard>
+            ) : (
+              activeNotifications.map((n) => (
+                <LiquidGlassCard key={n.id} padding={spacing.md} radius={radii.medium} style={{ opacity: n.read ? 0.88 : 1 }}>
+                  <View style={styles.rowTop}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      {!n.read ? <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} /> : null}
+                      <Text style={[type.titleSmall, { color: colors.onSurface, flex: 1 }]} numberOfLines={2}>{n.title}</Text>
+                    </View>
+                    <Text style={[type.labelSmall, { color: colors.mutedText }]}>{n.timeLabel || ''}</Text>
+                  </View>
+                  {n.body ? <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: 6 }]}>{n.body}</Text> : null}
+                  <View style={styles.notifFooter}>
+                    <GlassPillBadge label={MODULE_LABELS[n.moduleCode] || n.moduleCode || 'Module'} tone={moduleTone(n.moduleCode)} />
+                    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                      {n.route ? (
+                        <Pressable accessibilityRole="button" onPress={() => onOpenRoute(n.route)} style={styles.iconAction}>
+                          <ExternalLink size={15} color={colors.primary} />
+                          <Text style={[type.labelSmall, { color: colors.primary }]}>Open</Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable accessibilityRole="button" disabled={busyId === n.id} onPress={() => { void onMarkRead(n.id, !n.read); }} style={styles.iconAction}>
+                        {n.read ? <Undo2 size={15} color={colors.mutedText} /> : <CheckCheck size={15} color={colors.primary} />}
+                        <Text style={[type.labelSmall, { color: n.read ? colors.mutedText : colors.primary }]}>{n.read ? 'Mark unread' : 'Mark read'}</Text>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" disabled={busyId === n.id} onPress={() => { void onDismiss(n.id); }} style={styles.iconAction}>
+                        <Trash2 size={15} color={colors.error} />
+                        <Text style={[type.labelSmall, { color: colors.error }]}>Dismiss</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </LiquidGlassCard>
+              ))
+            )}
+          </>
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
-interface ActivityLogViewProps {
-  entries: ReturnType<typeof useWorkspaceStore.getState>['activityLog'];
-  filter: ModuleFilter;
-  onFilterChange: (value: ModuleFilter) => void;
-  now: number;
-  onUndo: (entryId: string) => void;
-}
-
-function ActivityLogView({
-  entries,
-  filter,
-  onFilterChange,
-  now,
-  onUndo,
-}: ActivityLogViewProps) {
-  const { colors, isDark } = useTheme();
-
-  return (
-    <View style={styles.section}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-        accessibilityLabel="Filter activity by module"
-      >
-        {FILTER_OPTIONS.map((option) => (
-          <GlassChip
-            key={option.value}
-            label={option.label}
-            compact
-            tone="accent"
-            selected={filter === option.value}
-            onPress={() => onFilterChange(option.value)}
-          />
-        ))}
-      </ScrollView>
-
-      <View style={styles.list}>
-        {entries.map((entry) => {
-          const undone = Boolean(entry.undoneAt);
-          return (
-            <LiquidGlassCard
-              key={entry.id}
-              padding={spacing.md}
-              radius={radii.large}
-              contentStyle={styles.activityContent}
-            >
-              <Pressable
-                onPress={() => router.push(entry.route)}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.title}. ${entry.detail}. ${FILTER_MODULE_NAME[entry.module]}`}
-                style={({ pressed }) => [styles.activityMain, pressed && { opacity: 0.75 }]}
-              >
-                <View
-                  style={[
-                    styles.codeCircle,
-                    {
-                      backgroundColor: colors.primaryContainer,
-                      borderColor: withAlpha(colors.primary, 0.28),
-                    },
-                    undone && { opacity: 0.6 },
-                  ]}
-                >
-                  <Text style={[styles.codeText, { color: colors.primary }]}>{entry.code}</Text>
-                </View>
-                <View style={styles.activityCopy}>
-                  <Text
-                    style={[
-                      type.titleMedium,
-                      { color: colors.onSurface },
-                      undone && { textDecorationLine: 'line-through', opacity: 0.7 },
-                    ]}
-                  >
-                    {entry.title}
-                  </Text>
-                  <Text
-                    style={[type.bodySmall, { color: colors.mutedText }, undone && { opacity: 0.7 }]}
-                  >
-                    {entry.detail}
-                  </Text>
-                </View>
-              </Pressable>
-
-              <View style={styles.activityMeta}>
-                <Text
-                  style={[type.labelSmall, { color: colors.mutedText }]}
-                  numberOfLines={1}
-                  accessibilityLabel={`Occurred ${formatRelativeTime(entry.createdAt, now)}`}
-                >
-                  {formatRelativeTime(entry.createdAt, now)}
-                </Text>
-                {entry.undo && !undone ? (
-                  <Pressable
-                    onPress={() => onUndo(entry.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Undo ${entry.title}`}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.undoButton,
-                      {
-                        borderColor: withAlpha(colors.primary, 0.4),
-                        backgroundColor: withAlpha(colors.primary, isDark ? 0.16 : 0.08),
-                      },
-                      pressed && { opacity: 0.65 },
-                    ]}
-                  >
-                    <Undo2 size={12} color={colors.primary} strokeWidth={2.2} />
-                    <Text style={[type.labelSmall, { color: colors.primary }]}>Undo</Text>
-                  </Pressable>
-                ) : undone ? (
-                  <GlassPillBadge label="UNDONE" tone="default" />
-                ) : null}
-              </View>
-            </LiquidGlassCard>
-          );
-        })}
-
-        {entries.length === 0 ? (
-          <LiquidGlassCard padding={spacing.lg} radius={radii.large}>
-            <View style={styles.emptyState}>
-              <View
-                style={[
-                  styles.emptyIcon,
-                  { backgroundColor: colors.primaryContainer, borderColor: colors.borderSubtle },
-                ]}
-              >
-                <Bell size={20} color={colors.primary} strokeWidth={2} />
-              </View>
-              <Text style={[type.titleSmall, { color: colors.onSurface, textAlign: 'center' }]}>
-                No activity for this module yet
-              </Text>
-              <Text style={[type.bodySmall, { color: colors.mutedText, textAlign: 'center' }]}>
-                {filter === 'all'
-                  ? 'Activity appears as soon as a task, transaction, study item or other change lands.'
-                  : `Actions you take in ${FILTER_MODULE_NAME[filter]} will appear here.`}
-              </Text>
-            </View>
-          </LiquidGlassCard>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-interface NotificationsViewProps {
-  notifications: ReturnType<typeof getActiveNotifications>;
-  readIds: string[];
-  unreadCount: number;
-  onOpen: (id: string, route: string) => void;
-  onDismiss: (notification: { id: string; title: string }) => void;
-}
-
-function NotificationsView({
-  notifications,
-  readIds,
-  unreadCount,
-  onOpen,
-  onDismiss,
-}: NotificationsViewProps) {
-  const { colors, isDark } = useTheme();
-
-  return (
-    <View style={styles.section}>
-      <View style={styles.notificationsMetaRow}>
-        <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-          {unreadCount > 0
-            ? `${unreadCount} unread of ${notifications.length}`
-            : `${notifications.length} notification${notifications.length === 1 ? '' : 's'} · all caught up`}
-        </Text>
-        <GlassPillBadge label="LOCAL PREVIEW" tone="accent" />
-      </View>
-
-      <View style={styles.list}>
-        {notifications.map((notification) => {
-          const unread = isNotificationUnread(notification.id, readIds);
-          return (
-            <LiquidGlassCard
-              key={notification.id}
-              padding={spacing.md}
-              radius={radii.large}
-              style={
-                unread
-                  ? { borderColor: withAlpha(colors.primary, isDark ? 0.5 : 0.42) }
-                  : undefined
-              }
-              contentStyle={styles.notificationContent}
-            >
-              <View style={styles.notificationTopRow}>
-                <View style={styles.notificationChips}>
-                  <GlassPillBadge label={notification.code} tone="accent" />
-                  {unread ? <GlassPillBadge label="NEW" tone="accent" /> : null}
-                </View>
-                <View style={styles.notificationTopRight}>
-                  <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-                    {notification.time}
-                  </Text>
-                  <Pressable
-                    onPress={() =>
-                      onDismiss({ id: notification.id, title: notification.title })
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`Dismiss notification: ${notification.title}`}
-                    hitSlop={10}
-                    style={({ pressed }) => [
-                      styles.trashButton,
-                      {
-                        borderColor: withAlpha(colors.error, 0.3),
-                        backgroundColor: withAlpha(colors.error, isDark ? 0.16 : 0.08),
-                      },
-                      pressed && { opacity: 0.6 },
-                    ]}
-                  >
-                    <Trash2 size={15} color={colors.error} strokeWidth={2.1} />
-                  </Pressable>
-                </View>
-              </View>
-
-              <Pressable
-                onPress={() => onOpen(notification.id, notification.route)}
-                accessibilityRole="button"
-                accessibilityLabel={`${unread ? 'Unread: ' : ''}${notification.title}. ${notification.body}`}
-                style={({ pressed }) => [styles.notificationBody, pressed && { opacity: 0.72 }]}
-              >
-                <Text style={[type.titleMedium, { color: colors.onSurface }]}>
-                  {notification.title}
-                </Text>
-                <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                  {notification.body}
-                </Text>
-              </Pressable>
-            </LiquidGlassCard>
-          );
-        })}
-
-        {notifications.length === 0 ? (
-          <LiquidGlassCard padding={spacing.lg} radius={radii.large}>
-            <View style={styles.emptyState}>
-              <View
-                style={[
-                  styles.emptyIcon,
-                  { backgroundColor: colors.primaryContainer, borderColor: colors.borderSubtle },
-                ]}
-              >
-                <Bell size={20} color={colors.primary} strokeWidth={2} />
-              </View>
-              <Text style={[type.titleSmall, { color: colors.onSurface, textAlign: 'center' }]}>
-                No notifications
-              </Text>
-              <Text style={[type.bodySmall, { color: colors.mutedText, textAlign: 'center' }]}>
-                You're all caught up. Dismissed alerts stay hidden across restarts unless you undo
-                them.
-              </Text>
-            </View>
-          </LiquidGlassCard>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  header: { gap: 4, marginTop: spacing.xs, flex: 1 },
-  eyebrow: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
-    letterSpacing: 1.4,
-  },
-  markAllButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  segment: {
-    marginTop: spacing.md,
-  },
-  undoToast: {
-    marginTop: spacing.sm,
-  },
-  undoToastRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  undoToastText: {
-    flex: 1,
-  },
-  inlineUndo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    minHeight: 44,
-    paddingHorizontal: 6,
-    flexShrink: 0,
-  },
-  section: {
-    marginTop: spacing.md,
-  },
-  filterRow: {
-    gap: spacing.xs,
-    paddingRight: spacing.sm,
-  },
-  list: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  activityContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  activityMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minWidth: 0,
-  },
-  codeCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  codeText: {
-    fontFamily: fontFamily.monoMedium,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  activityCopy: {
-    flex: 1,
-    gap: 2,
-    minWidth: 0,
-  },
-  activityMeta: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 6,
-    minWidth: 66,
-  },
-  undoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minHeight: 44,
-  },
-  notificationsMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  notificationContent: {
-    gap: spacing.sm,
-  },
-  notificationTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  notificationChips: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  notificationTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  trashButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notificationBody: {
-    gap: 3,
-  },
-  emptyState: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  emptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginBottom: spacing.md },
+  tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, flexWrap: 'wrap' },
+  rowTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  notifActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs },
+  notifFooter: { marginTop: spacing.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  iconAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
 });
