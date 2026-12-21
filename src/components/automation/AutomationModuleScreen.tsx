@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
 import {
@@ -11,12 +11,14 @@ import {
   ChevronRight,
   ChevronUp,
   Eye,
+  Pencil,
   Play,
   Plus,
   ShieldCheck,
   ShieldOff,
   Sparkles,
   Timer,
+  Trash2,
   Undo2,
   Workflow,
   X,
@@ -115,6 +117,8 @@ export function AutomationModuleScreen() {
     (state) => state.toggleAutomationPermission,
   );
   const createAutomationWorkflow = useWorkspaceStore((state) => state.createAutomationWorkflow);
+  const updateAutomationWorkflow = useWorkspaceStore((state) => state.updateAutomationWorkflow);
+  const deleteAutomationWorkflow = useWorkspaceStore((state) => state.deleteAutomationWorkflow);
   const runAutomationWorkflow = useWorkspaceStore((state) => state.runAutomationWorkflow);
   const undoAutomationExecution = useWorkspaceStore((state) => state.undoAutomationExecution);
 
@@ -131,6 +135,8 @@ export function AutomationModuleScreen() {
   const [draftAction, setDraftAction] = useState<string>(AUTOMATION_ACTIONS[0]!.value);
   const [draftCooldown, setDraftCooldown] = useState<number>(120);
   const [builderError, setBuilderError] = useState<string | null>(null);
+  const [editingWorkflowId, setEditingWorkflowId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AutomationRule | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -194,6 +200,7 @@ export function AutomationModuleScreen() {
   );
 
   const resetBuilder = useCallback(() => {
+    setEditingWorkflowId(null);
     setBuilderStep(0);
     setDraftName('');
     setDraftTrigger(AUTOMATION_TRIGGERS[0]);
@@ -204,13 +211,51 @@ export function AutomationModuleScreen() {
   }, []);
 
   const openBuilder = useCallback(() => {
-    setBuilderError(null);
+    resetBuilder();
     setFeedback(null);
+    setTab('builder');
+  }, [resetBuilder]);
+
+  const openEditWorkflow = useCallback((workflow: AutomationRule) => {
+    setEditingWorkflowId(workflow.id);
+    setDraftName(workflow.name);
+    setDraftTrigger(workflow.trigger);
+    setDraftCondition(workflow.condition);
+    setDraftAction(workflow.action);
+    setDraftCooldown(workflow.cooldownSeconds || 120);
+    setBuilderStep(0);
+    setBuilderError(null);
+    setFeedback({
+      workflowId: workflow.id,
+      tone: 'info',
+      text: `Editing "${workflow.name}". Review WHEN, IF and THEN, then save changes.`,
+    });
     setTab('builder');
   }, []);
 
+  const confirmDeleteWorkflow = useCallback(() => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (!deleteAutomationWorkflow(target.id)) {
+      setFeedback({
+        workflowId: target.id,
+        tone: 'error',
+        text: 'That automation rule no longer exists.',
+      });
+      return;
+    }
+    if (editingWorkflowId === target.id) resetBuilder();
+    setFeedback({
+      workflowId: target.id,
+      tone: 'info',
+      text: `Deleted "${target.name}".`,
+    });
+  }, [deleteAutomationWorkflow, editingWorkflowId, pendingDelete, resetBuilder]);
+
   const applyTemplate = useCallback((template: AutomationTemplate) => {
     const blueprint = getTemplateBlueprint(template);
+    setEditingWorkflowId(null);
     setDraftName(blueprint.name);
     setDraftTrigger(blueprint.trigger);
     setDraftCondition(blueprint.condition);
@@ -233,7 +278,11 @@ export function AutomationModuleScreen() {
         return;
       }
       if (
-        workflows.some((workflow) => workflow.name.toLowerCase() === trimmed.toLowerCase())
+        workflows.some(
+          (workflow) =>
+            workflow.id !== editingWorkflowId &&
+            workflow.name.toLowerCase() === trimmed.toLowerCase(),
+        )
       ) {
         setBuilderError('A rule with this name already exists. Choose a unique name.');
         return;
@@ -248,6 +297,27 @@ export function AutomationModuleScreen() {
       return;
     }
 
+    if (editingWorkflowId) {
+      const updated = updateAutomationWorkflow(editingWorkflowId, {
+        name: draftName,
+        trigger: draftTrigger,
+        condition: draftCondition,
+        action: draftAction,
+        cooldownSeconds: draftCooldown,
+      });
+      if (!updated) {
+        setBuilderError('Could not update this rule. Check the name and try again.');
+        return;
+      }
+      setFeedback({
+        workflowId: updated.id,
+        tone: 'success',
+        text: `Updated \u201c${updated.name}\u201d.`,
+      });
+      resetBuilder();
+      setTab('active');
+      return;
+    }
     const created = createAutomationWorkflow({
       name: draftName,
       trigger: draftTrigger,
@@ -274,7 +344,9 @@ export function AutomationModuleScreen() {
     draftCondition,
     draftName,
     draftTrigger,
+    editingWorkflowId,
     resetBuilder,
+    updateAutomationWorkflow,
     workflows,
   ]);
 
@@ -430,6 +502,8 @@ export function AutomationModuleScreen() {
                   onToggleImpact={handleToggleImpact}
                   onToggleEnabled={toggleAutomationWorkflow}
                   onTogglePermission={toggleAutomationPermission}
+                  onEdit={openEditWorkflow}
+                  onRequestDelete={setPendingDelete}
                   onRun={handleRun}
                   onUndo={handleUndo}
                   feedback={feedback}
@@ -798,7 +872,9 @@ export function AutomationModuleScreen() {
                 />
               ) : null}
               <GlassPrimaryButton
-                label={builderStep < 2 ? 'Next' : 'Create Rule'}
+                label={
+                  builderStep < 2 ? 'Next' : editingWorkflowId ? 'Save Changes' : 'Create Rule'
+                }
                 onPress={handleBuilderNext}
                 icon={
                   builderStep < 2 ? (
@@ -879,6 +955,46 @@ export function AutomationModuleScreen() {
           )}
         </View>
       ) : null}
+
+      <Modal
+        visible={Boolean(pendingDelete)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDelete(null)}
+      >
+        <View style={styles.confirmRoot}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPendingDelete(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close delete rule confirmation"
+          />
+          <View style={styles.confirmPanel}>
+            <LiquidGlassCard padding={spacing.lg} radius={radii.large} elevated>
+              <Text style={[type.titleLarge, { color: colors.onSurface }]}>
+                Delete automation rule?
+              </Text>
+              <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: spacing.xs }]}>
+                {pendingDelete
+                  ? `"${pendingDelete.name}" will be removed from your account. Execution history is kept.`
+                  : ''}
+              </Text>
+              <View style={styles.confirmActions}>
+                <GlassOutlinedButton
+                  label="Cancel"
+                  onPress={() => setPendingDelete(null)}
+                  style={styles.footerButton}
+                />
+                <GlassPrimaryButton
+                  label="Delete rule"
+                  onPress={confirmDeleteWorkflow}
+                  style={styles.footerButton}
+                />
+              </View>
+            </LiquidGlassCard>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -890,6 +1006,8 @@ function RuleCard({
   onToggleImpact,
   onToggleEnabled,
   onTogglePermission,
+  onEdit,
+  onRequestDelete,
   onRun,
   onUndo,
   feedback,
@@ -901,6 +1019,8 @@ function RuleCard({
   onToggleImpact: (workflowId: string) => void;
   onToggleEnabled: (workflowId: string) => void;
   onTogglePermission: (workflowId: string, permissionId: string) => void;
+  onEdit: (workflow: AutomationRule) => void;
+  onRequestDelete: (workflow: AutomationRule) => void;
   onRun: (workflow: AutomationRule) => void;
   onUndo: (record: AutomationUndoRecord) => void;
   feedback: RunFeedback | null;
@@ -950,6 +1070,19 @@ function RuleCard({
             {statusLabel}
           </Text>
         </View>
+        <View style={styles.ruleHeaderActions}>
+          <GlassIconButton
+            accessibilityLabel={`Edit ${workflow.name}`}
+            size={36}
+            onPress={() => onEdit(workflow)}
+            icon={<Pencil size={15} color={colors.mutedText} strokeWidth={2} />}
+          />
+          <GlassIconButton
+            accessibilityLabel={`Delete ${workflow.name}`}
+            size={36}
+            onPress={() => onRequestDelete(workflow)}
+            icon={<Trash2 size={15} color={colors.error} strokeWidth={2} />}
+          />
         <Pressable
           onPress={() => onToggleEnabled(workflow.id)}
           accessibilityRole="switch"
@@ -979,6 +1112,7 @@ function RuleCard({
             />
           </View>
         </Pressable>
+        </View>
       </View>
 
       <View
@@ -1437,6 +1571,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  ruleHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  confirmRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  confirmPanel: {
+    width: '100%',
+    maxWidth: 420,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
   },
   switchHit: {
     minWidth: 48,

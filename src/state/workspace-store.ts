@@ -69,6 +69,7 @@ import { formatFileSize, normalizeWorkspaceFileName } from '@/lib/workspace';
 import { getSessionMode } from '@/services/session';
 import {
   configureSyncEngine,
+  getServerKey,
   isBackendSyncEnabled,
   notifyWorkspaceChange,
   registerSyncModules,
@@ -272,6 +273,11 @@ interface WorkspaceState {
   toggleAutomationWorkflow: (workflowId: string) => void;
   toggleAutomationPermission: (workflowId: string, permissionId: string) => void;
   createAutomationWorkflow: (input: AutomationWorkflowInput) => AutomationRule | null;
+  updateAutomationWorkflow: (
+    workflowId: string,
+    input: AutomationWorkflowInput,
+  ) => AutomationRule | null;
+  deleteAutomationWorkflow: (workflowId: string) => boolean;
   runAutomationWorkflow: (workflowId: string) => Promise<AutomationRunResult>;
   undoAutomationExecution: (recordId: string) => AutomationRunResult;
 }
@@ -1848,6 +1854,85 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         return workflow;
       },
 
+      updateAutomationWorkflow: (workflowId, input) => {
+        const name = input.name.trim();
+        const trigger = input.trigger.trim();
+        const condition = input.condition.trim();
+        const action = input.action.trim();
+        if (!name || !trigger || !condition || !action) return null;
+        const state = get();
+        const existing = state.automationWorkflows.find((item) => item.id === workflowId);
+        if (!existing) return null;
+        if (
+          state.automationWorkflows.some(
+            (workflow) =>
+              workflow.id !== workflowId && workflow.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
+          return null;
+        }
+        const actionPermissions = getActionPermissions(action);
+        const permissions =
+          input.permissions && input.permissions.length > 0
+            ? Array.from(new Set(input.permissions))
+            : actionPermissions;
+        const grantedPermissions = input.grantedPermissions
+          ? permissions.filter((permission) => input.grantedPermissions!.includes(permission))
+          : permissions.filter(
+              (permission) =>
+                existing.grantedPermissions.includes(permission) ||
+                !existing.permissions.includes(permission),
+            );
+        const updated: AutomationRule = {
+          ...existing,
+          name,
+          trigger,
+          condition,
+          action,
+          permissions,
+          grantedPermissions,
+          cooldownSeconds: Math.max(
+            0,
+            Math.round(input.cooldownSeconds ?? existing.cooldownSeconds ?? getDefaultCooldownSeconds()),
+          ),
+        };
+        set((current) => ({
+          automationWorkflows: current.automationWorkflows.map((item) =>
+            item.id === workflowId ? updated : item,
+          ),
+          activityLog: appendActivity(current, {
+            module: 'automation',
+            title: 'Automation updated',
+            detail: name,
+            route: '/module/automation',
+            source: 'user',
+          }),
+        }));
+        return updated;
+      },
+
+      deleteAutomationWorkflow: (workflowId) => {
+        const state = get();
+        const existing = state.automationWorkflows.find((item) => item.id === workflowId);
+        if (!existing) return false;
+        set((current) => ({
+          automationWorkflows: current.automationWorkflows.filter(
+            (item) => item.id !== workflowId,
+          ),
+          automationUndoRecords: current.automationUndoRecords.filter(
+            (record) => record.workflowId !== workflowId,
+          ),
+          activityLog: appendActivity(current, {
+            module: 'automation',
+            title: 'Automation deleted',
+            detail: existing.name,
+            route: '/module/automation',
+            source: 'user',
+          }),
+        }));
+        return true;
+      },
+
       runAutomationWorkflow: async (workflowId) => {
         const state = get();
         const workflow = state.automationWorkflows.find((item) => item.id === workflowId);
@@ -1860,16 +1945,17 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         try {
           const { runBackendWorkflow } = await import('@/repositories/automation-repository');
           const { refreshBackendWorkspace } = await import('@/repositories/sync-engine');
-          const key = (get() as any).serverIds?.[workflowId];
-          if (!key) {
-            // Workflow exists locally but has no backend id yet; sync first.
-            await refreshBackendWorkspace();
-            const key2 = (get() as any).serverIds?.[workflowId];
-            if (!key2) return { ok: false, status: 'error', message: 'Workflow is not synced to backend yet. Try again after sync completes.' };
-            await runBackendWorkflow(key2);
-          } else {
-            await runBackendWorkflow(key);
+          // Resolve the backend UUID for this workflow through the sync engine mapping.
+          // After hydration/create acknowledgement the entity id is already the server id.
+          const serverId = getServerKey('automation.workflows', workflowId);
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(serverId)) {
+            return {
+              ok: false,
+              status: 'error',
+              message: 'Workflow is still syncing to the backend. Try again in a moment.',
+            };
           }
+          await runBackendWorkflow(serverId);
           await refreshBackendWorkspace();
           return {
             ok: true,
