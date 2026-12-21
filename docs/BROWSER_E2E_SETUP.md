@@ -1,61 +1,48 @@
-# Browser E2E Setup
+﻿# Browser E2E Setup
 
-Date: 2026-12-20
+Date: 2026-12-21 (Batch 16C)
 Repo: `D:\p`
 
 ## Status
 
-- Playwright test-runner infrastructure (`@playwright/test`) is **not installed** in package.json.
-- Playwright CLI package is available via npx cache (1.66.1) and Chrome is installed locally.
-- A standalone real-browser smoke script was added: `scripts/e2e-browser-smoke.mjs`.
-- Automated browser execution in this session: **BLOCKED/NOT FULLY EXECUTED** (module resolution/runtime constraints in-session; no @playwright/test project setup). No fabricated results.
+- Playwright test-runner infrastructure (`@playwright/test`) is **not** installed as a project dependency.
+- Playwright package is installed locally in `node_modules` (observed 1.66.1) and system Chrome is available.
+- Real-browser E2E script: `scripts/e2e-browser-smoke.mjs`.
+- Batch 16C execution: **PASS** (48/48) against real Expo web export + real Spring Boot backend + real PostgreSQL + real Chrome. No mocked API responses.
 
 ## Prerequisites
 
 - Node/npm installed.
-- Chrome/Chromium installed (or Playwright browsers installed).
+- Chrome installed (script uses Playwright `channel: 'chrome'`).
+- Real PostgreSQL running and reachable.
 - Real backend running against real PostgreSQL.
-- Expo web build served (static) or Expo web dev server running.
+- Static Expo web export served (or equivalent web URL).
 
-## Setup (recommended)
+## Run (Batch 16C proven command)
 
-```bash
-npm install -D @playwright/test
-npx playwright install chromium
+```powershell
+# from D:\p
+# 1) real Postgres + backend must be running (see backend/.env.example and Batch 16C report)
+# 2) serve the built web export
+cmd /c "npx --yes serve -s dist-web-b16c -l 4173"
+
+# 3) run the real browser E2E
+$env:E2E_WEB_URL='http://localhost:4173'
+$env:E2E_API_URL='http://localhost:8080/api/v1'
+$env:E2E_OUT_DIR='D:\Temp\opencode\b16c-e2e-final'
+$env:PW_CHANNEL='chrome'
+node scripts/e2e-browser-smoke.mjs
 ```
 
-Add script to package.json (manual, when approved):
-```json
-"test:e2e": "playwright test"
-```
+## Script behavior
 
-## Running the provided smoke script (real backend required)
+- Creates a fresh user through the real registration UI for each run.
+- Exercises real auth, onboarding gate, dashboard/modules navigation, per-module CRUD (create/reload+re-login persistence/update/delete), Workspace real file upload/download SHA-256 compare/delete, Automation run/history, Activity notification seed/read/unread/dismiss, Assistant real thread + explicit provider-503 handling, profile/settings persistence, theme toggle, logout/protected-route redirect, responsive mobile/tablet checks, and console/network audit.
+- Web refresh token is memory-only by design; reload is expected to return to `/welcome`. The script re-authenticates through the real UI after reloads, then verifies backend-persisted data.
+- Output: `results.json`, `screenshots/`, and optional trace on failure under `E2E_OUT_DIR`.
 
-```bash
-# 1. Start real PostgreSQL + backend (real DB)
-# 2. Serve web build, e.g. npx serve -s dist-web-check-final -l 4173
-# 3. Run smoke script with Playwright package available
-npx --yes --package=playwright@1.66.1 node scripts/e2e-browser-smoke.mjs
-```
+## Notes / caveats
 
-Env vars:
-- `E2E_WEB_URL` (default `http://127.0.0.1:4173`)
-- `E2E_API_URL` (default `http://127.0.0.1:8080/api/v1`)
-- `E2E_OUT_DIR` (default `D:/Temp/opencode/b16-e2e`)
-- `PW_CHANNEL` (default `chrome`)
-
-## Coverage (current smoke script)
-
-- Home load
-- Registration attempt
-- Login attempt
-- Dashboard/main app visibility
-- Navigation clicks: Finance/Study/Career/Productivity/Workspace/Automation/Settings
-- Screenshots + console/page errors captured to output dir
-
-## Gaps / next steps
-
-- Convert smoke script to `@playwright/test` specs with fixtures.
-- Add isolated test-user setup/teardown via real API.
-- Cover full required scenarios: AI Assistant, CRUD persistence after refresh, Activity History, Global Search, Profile/Settings edits, theme switching, logout/session expiration, error/loading/empty states, responsive layout.
-- Run in CI with real backend + disposable PostgreSQL.
+- This is a standalone Playwright-core script, not a `@playwright/test` suite.
+- The script uses real backend APIs and a real DB; it creates test users/data and may trip real auth throttles on repeated runs against the same DB. For the Batch 16C final pass, local test DB `auth_throttle_counters` was cleared before rerun after an expected real 429 from repeated attempts.
+- Assistant 503 is expected when no real AI provider is configured; the test asserts explicit error handling (no fake reply).
