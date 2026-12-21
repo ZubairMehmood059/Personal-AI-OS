@@ -1,7 +1,7 @@
 ﻿# Release Blockers
 
-Date: 2026-12-21 (Batch 16C)
-Repo: `D:\p` (master, HEAD at report time: `911a81f`)
+Date: 2026-12-22 (Batch 16D follow-up)
+Repo: `D:\p` (master, HEAD at report time: `e1215c9`)
 
 ## Blockers / open items
 
@@ -11,7 +11,7 @@ Repo: `D:\p` (master, HEAD at report time: `911a81f`)
 | RB2 | High | Production deployment/TLS/secret manager/backup runbook not executed on real infra | OPEN | Docs/scripts exist; no real infra authorization/deploy/restore drill executed. |
 | RB3 | Medium | S3-compatible storage not live-verified | BLOCKED | No S3 credentials/bucket. Local storage path verified by real Workspace upload/download SHA-256 match. |
 | RB4 | Medium | Android physical-device E2E (Infinix Note 10) not executed | BLOCKED | `adb devices -l` (2026-12-21) showed no connected/authorized device. |
-| RB5 | Medium | Fresh Android debug APK not finished/verified in Batch 16C | IN PROGRESS | Gradle `assembleDebug` restarted after harness interruption (`D:\Temp\opencode\b16c_gradle_build2.log`, wrapper PID 15040, active clang/ninja observed) but not completed at report time. Stale 2026-12-17 APK exists and is not accepted. |
+| RB5 | Medium | Fresh Android debug APK not finished/verified | IN PROGRESS | Batch 16D build3 running (`D:\Temp\opencode\b16c_gradle_build3.log`, wrapper PID 11220, active clang++/ninja/Java observed 2026-12-22 00:51:20). build2 interrupted by harness restart. No fresh APK produced; stale 2026-12-17 APK (SHA-256 `F89BDD6DA06282DBA0783CAA0FA84B0276A0724A6855CCAF64DD38E1A20C7881`) not accepted. |
 | RB6 | Low | Assistant AI provider not configured in local runtime | KNOWN/EXPECTED | Real E2E observed explicit 503 from `/assistant/threads/{id}/messages`; UI surfaced error and preserved user message. Not a fake-success defect. |
 | RB7 | Low | Auth throttle counters accumulate across repeated real E2E runs in same test DB | KNOWN TEST-ENV NOTE | First post-fix rerun hit real 429; clearing local test DB `auth_throttle_counters` allowed final verification. Product throttle behaved as designed; test orchestration should use isolated DB/reset strategy. |
 

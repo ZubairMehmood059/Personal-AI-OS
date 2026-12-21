@@ -1,6 +1,6 @@
 ﻿# Device Compatibility
 
-Date: 2026-12-21 (Batch 16C)
+Date: 2026-12-22 (Batch 16D follow-up)
 Repo: `D:\p` (master, HEAD at report time: `911a81f`)
 
 ## Tested
@@ -16,7 +16,7 @@ Repo: `D:\p` (master, HEAD at report time: `911a81f`)
 | Platform | Target | Status | Reason / evidence |
 |---|---|---|---|
 | Android physical device | Infinix Note 10 | **BLOCKED** | `adb devices -l` (2026-12-21) showed no connected/authorized device (`D:\Android\Sdk\platform-tools\adb.exe`). No install/launch/logcat possible. |
-| Android debug APK (fresh) | Local Gradle build (`assembleDebug`) | **IN PROGRESS** | Build restarted after harness interruption; active clang/ninja compile observed; log `D:\Temp\opencode\b16c_gradle_build2.log`. No fresh APK artifact verified yet. Stale APK (2026-12-17) exists but is not current proof. |
+| Android debug APK (fresh) | Local Gradle build (`assembleDebug`) | **IN PROGRESS** | Batch 16D build3 running (PID 11220, log `D:\Temp\opencode\b16c_gradle_build3.log`, active clang++/ninja/Java observed 2026-12-22 00:51:20). build2 interrupted by harness restart. No fresh APK artifact verified yet. Stale APK (2026-12-17, SHA-256 `F89BDD6DA06282DBA0783CAA0FA84B0276A0724A6855CCAF64DD38E1A20C7881`) is not current proof. |
 | Android emulator | N/A | NOT TESTED | No emulator run in this session. |
 | iOS | N/A | NOT TESTED | No iOS environment. |
 

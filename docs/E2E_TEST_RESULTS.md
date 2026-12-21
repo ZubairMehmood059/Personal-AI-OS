@@ -16,7 +16,7 @@ Environment: local Windows, real Expo web static export (`dist-web-b16c` served 
 | Workspace upload/download proof (real backend storage) | **PASS** (uploaded real `.txt` fixture; download SHA-256 matched upload SHA-256) |
 | TypeScript (`npx tsc --noEmit`) | **PASS** (Batch 16C rerun after app fixes) |
 | Expo web export (`npx expo export --platform web --output-dir dist-web-b16c`) | **PASS** (Batch 16C rerun after app fixes) |
-| Android debug APK (fresh build from current HEAD) | **IN PROGRESS / NOT COMPLETE** (Gradle build restarted after harness interruption; active CMake/native compile observed; no fresh APK produced yet) |
+| Android debug APK (fresh build from current HEAD) | **IN PROGRESS / NOT COMPLETE** (Batch 16D build3 still running; active CMake/native compile observed 2026-12-22; stale 2026-12-17 APK unchanged; no fresh APK produced yet) |
 | Android physical device E2E (Infinix Note 10) | **BLOCKED** (no device connected/authorized via ADB) |
 | Backend integration (real PostgreSQL) | PASS in prior Batch 16 evidence (32/32); no backend source changes in Batch 16C |
 
@@ -139,17 +139,15 @@ No unexpected console errors, no page errors, no failed requests.
 
 The first post-fix rerun failed at `C39` with a real `429 RATE_LIMITED` from `POST /api/v1/auth/login` because repeated real E2E runs exhausted the real DB-backed auth throttle counters in `personal_ai_os_e2e`. This confirms throttle behavior is active; it also means the local test DB accumulated throttle rows across runs. For the final verification run only, `auth_throttle_counters` was cleared in the **local test database** and the suite was rerun; the final passing run recorded the expected `401` invalid-credentials response. No product rate-limit logic was weakened.
 
-## Android build / device status (Batch 16C)
+## Android build / device status (Batch 16C/16D)
 
-- ADB recheck: `adb devices -l` => no connected devices / daemon started, empty list. **Device E2E BLOCKED**.
-- Existing stale APK: `android/app/build/outputs/apk/debug/app-debug.apk` (131,601,794 bytes, 2026-12-17 21:29:46 +05:00) predates current HEAD and is **not** accepted as Batch 16C proof.
-- Fresh debug build restarted after harness interruption:
-  - Command: `cmd /c gradlew.bat assembleDebug --console=plain > D:\Temp\opencode\b16c_gradle_build2.log 2>&1`
-  - Workdir: `D:\p\android`
-  - Env: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME=D:\Android\Sdk`, `GRADLE_USER_HOME=D:\DevCache\gradle`
-  - Wrapper PID: 15040 (started 2026-12-21 local session)
-  - Observed active state: Gradle Java processes plus active `clang++`/`ninja` native compilation (reanimated/worklets/skia CMake tasks) while log tail remained at CMake task lines; CPU activity confirmed.
-  - Status at report time: **BUILD STILL RUNNING, NOT COMPLETE**. No fresh debug APK timestamp/SHA-256/package verification is claimed.
+- ADB recheck (2026-12-22): `adb devices -l` => no connected devices / daemon started, empty list. **Device E2E BLOCKED**.
+- Existing stale APK: `android/app/build/outputs/apk/debug/app-debug.apk` (131,601,794 bytes, 2026-12-17 21:29:46 +05:00, SHA-256 `F89BDD6DA06282DBA0783CAA0FA84B0276A0724A6855CCAF64DD38E1A20C7881`) predates current HEAD and is **not** accepted as proof.
+- Fresh debug builds (no duplicates started; no active build terminated):
+  - build2 (`D:\Temp\opencode\b16c_gradle_build2.log`) interrupted by harness restart (last write 2026-12-21 23:35:04, no `BUILD SUCCESSFUL`/`BUILD FAILED`).
+  - build3 (`D:\Temp\opencode\b16c_gradle_build3.log`, wrapper PID 11220, 2026-12-22): `gradlew.bat assembleDebug --console=plain` in `D:\p\android` with `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME=D:\Android\Sdk`, `GRADLE_USER_HOME=D:\DevCache\gradle`.
+  - Observed active state (2026-12-22 00:51:20): Java + active `clang++`/`ninja` native CMake compilation (expo/react-native native modules); log still updating; APK unchanged.
+  - Status at report time: **BUILD STILL RUNNING, NOT COMPLETE**. No fresh debug APK timestamp/SHA-256/package/version verification is claimed.
 
 ## Not executed / blocked
 
@@ -157,4 +155,4 @@ The first post-fix rerun failed at `C39` with a real `429 RATE_LIMITED` from `PO
 - S3-compatible storage live verification (blocked; no credentials/bucket).
 - Docker runtime validation / public deployment / TLS / secret-manager / backup-restore on real infra.
 - Android physical-device install/launch/logcat/E2E on Infinix Note 10 (blocked: no ADB device).
-- Fresh Android debug APK completion (in progress at report time).
+- Fresh Android debug APK completion (Batch 16D build3 still in progress at report time; no fresh APK).
