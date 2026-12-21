@@ -212,10 +212,13 @@ export default function AssistantScreen() {
       });
       await loadThreads(activeThreadId);
     } catch (e) {
-      // user message may have been saved server-side before provider failure; reload truth from backend
-      setError(getErrorMessage(e, 'Unable to send message.'));
+      // The user message may have been saved server-side before the provider failed;
+      // reload persisted truth from the backend. Both loaders clear transient errors,
+      // so surface the explicit send failure only after they finish.
+      const failureMessage = getErrorMessage(e, 'Unable to send message.');
       await loadMessages(activeThreadId);
       await loadThreads(activeThreadId);
+      setError(failureMessage);
     } finally {
       setSending(false);
       busyRef.current = false;
