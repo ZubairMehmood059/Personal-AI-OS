@@ -365,6 +365,7 @@ const styles = StyleSheet.create({
   },
   fieldInput: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 0,
     fontFamily: fontFamily.regular,
   },

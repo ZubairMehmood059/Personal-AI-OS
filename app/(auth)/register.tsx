@@ -147,7 +147,7 @@ export default function RegisterScreen() {
               setUniversity(value);
               clearError('university');
             }}
-            placeholder="National University of Sciences"
+            placeholder="University or organization"
             error={errors.university}
             autoCapitalize="words"
             returnKeyType="next"
@@ -161,7 +161,7 @@ export default function RegisterScreen() {
               setMajor(value);
               clearError('major');
             }}
-            placeholder="B.S. Software Engineering"
+            placeholder="Software Engineering"
             error={errors.major}
             autoCapitalize="words"
             returnKeyType="next"
@@ -175,7 +175,7 @@ export default function RegisterScreen() {
               setPassword(value);
               clearError('password');
             }}
-            placeholder="At least 8 characters"
+            placeholder="Min. 8 characters"
             error={errors.password}
             secureTextEntry={!showPassword}
             autoCapitalize="none"

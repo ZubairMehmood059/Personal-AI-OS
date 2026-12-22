@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AlertCircle } from 'lucide-react-native';
 
@@ -24,16 +24,14 @@ function GoogleLogo() {
 
 export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
   const { colors, isDark } = useTheme();
-  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const actionLabel = mode === 'login' ? 'Sign in' : 'Continue';
 
   const handleGooglePress = () => {
-    if (loading) return;
     setNotice(
       getSessionMode() === 'backend'
-        ? 'Google sign-in is disabled in this build until secure server-side verification is configured. Use email and password.'
+        ? 'Google sign-in is not configured in this build. Server-side Google token verification and OAuth client IDs are required; use email and password for now.'
         : 'Google sign-in is disabled in developer preview mode. Use email and password.',
     );
   };
@@ -52,23 +50,28 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${actionLabel} with Google`}
-        accessibilityHint="Google sign-in is disabled. Use email and password."
-        disabled={loading}
+        accessibilityLabel={`${actionLabel} with Google, unavailable`}
+        accessibilityHint="Google sign-in is not configured. Use email and password."
+        accessibilityState={{ disabled: true }}
         onPress={handleGooglePress}
         style={({ pressed }) => [
           styles.button,
           {
             backgroundColor: pressed ? pressedBg : buttonBg,
             borderColor: buttonBorder,
-            opacity: loading ? 0.85 : 1,
           },
         ]}
       >
         <View style={styles.iconSlot}>
-          {loading ? <ActivityIndicator size="small" color={colors.primary} /> : <GoogleLogo />}
+          <GoogleLogo />
         </View>
-        <Text style={[styles.buttonLabel, { color: colors.onSurface }]}>{actionLabel} with Google (disabled)</Text>
+        <Text
+          style={[styles.buttonLabel, { color: colors.onSurface }]}
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.2}
+        >
+          {actionLabel} with Google
+        </Text>
         <View style={styles.iconSlot} />
       </Pressable>
 

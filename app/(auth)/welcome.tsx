@@ -19,7 +19,7 @@ import {
   LiquidGlassCard,
 } from '@/components/glass';
 import { AiOrb3D } from '@/components/orb/AiOrb3D';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const PILLARS = [
@@ -30,6 +30,8 @@ const PILLARS = [
 
 export default function WelcomeScreen() {
   const { colors, isDark, setMode } = useTheme();
+  const { compact, landscape } = useResponsive();
+  const orbSize = compact || landscape ? 168 : 196;
 
   return (
     <AuthScaffold contentStyle={styles.content}>
@@ -43,7 +45,13 @@ export default function WelcomeScreen() {
             },
           ]}
         >
-          <Text style={[styles.versionText, { color: colors.primary }]}>
+          <Text
+            style={[styles.versionText, { color: colors.primary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            maxFontSizeMultiplier={1.2}
+          >
             PERSONAL AI OS · v1.0
           </Text>
         </View>
@@ -62,17 +70,30 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.hero}>
-        <AiOrb3D size={196} state="idle" />
-        <Text style={[type.displayLarge, styles.title, { color: colors.onSurface }]}>
+        <AiOrb3D size={orbSize} state="idle" />
+        <Text
+          style={[type.displayLarge, styles.title, { color: colors.onSurface }]}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          maxFontSizeMultiplier={1.15}
+        >
           Your Intelligent{'\n'}Personal OS
         </Text>
-        <Text style={[type.bodyLarge, styles.subtitle, { color: colors.mutedText }]}>
+        <Text
+          style={[type.bodyLarge, styles.subtitle, { color: colors.mutedText }]}
+          maxFontSizeMultiplier={1.3}
+        >
           Unify finances, productivity, university study, career growth, documents, and
           permissioned AI automation in one calm liquid glass workspace.
         </Text>
       </View>
 
-      <LiquidGlassCard padding={spacing.md} radius={radii.large} style={styles.pillarCard}>
+      <LiquidGlassCard
+        padding={compact ? spacing.sm : spacing.md}
+        radius={radii.large}
+        style={styles.pillarCard}
+      >
         <View style={styles.pillarRow}>
           {PILLARS.map((pillar) => {
             const Icon = pillar.icon;
@@ -80,14 +101,29 @@ export default function WelcomeScreen() {
               <View key={pillar.label} style={styles.pillar}>
                 <Icon size={20} color={colors.primary} strokeWidth={2.1} />
                 <Text
-                  style={[type.titleSmall, styles.pillarLabel, { color: colors.onSurface }]}
-                  numberOfLines={2}
+                  style={[
+                    type.titleSmall,
+                    styles.pillarLabel,
+                    {
+                      color: colors.onSurface,
+                      fontSize: compact ? 12 : 13,
+                      lineHeight: compact ? 16 : 18,
+                    },
+                  ]}
+                  numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.86}
+                  minimumFontScale={0.75}
+                  maxFontSizeMultiplier={1.2}
                 >
                   {pillar.label}
                 </Text>
-                <Text style={[type.bodySmall, styles.pillarCaption, { color: colors.mutedText }]}>
+                <Text
+                  style={[type.bodySmall, styles.pillarCaption, { color: colors.mutedText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  maxFontSizeMultiplier={1.2}
+                >
                   {pillar.caption}
                 </Text>
               </View>
@@ -130,6 +166,7 @@ const styles = StyleSheet.create({
   },
   versionPill: {
     minHeight: 30,
+    flexShrink: 1,
     borderRadius: radii.pill,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
@@ -169,15 +206,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 4,
   },
   pillarLabel: {
+    alignSelf: 'stretch',
     textAlign: 'center',
-    fontSize: 13.5,
-    lineHeight: 18,
-    minHeight: 36,
   },
   pillarCaption: {
+    alignSelf: 'stretch',
     textAlign: 'center',
     lineHeight: 17,
   },

@@ -197,7 +197,8 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   pillarCard: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: '46%',
     minHeight: 64,
     borderRadius: radii.small,
     borderWidth: 1,
