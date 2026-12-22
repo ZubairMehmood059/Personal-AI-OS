@@ -28,3 +28,6 @@ android/
 .vscode/
 .tmp/
 
+
+# Delivery artifacts (large local APK copies)
+deliverables/

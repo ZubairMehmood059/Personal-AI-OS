@@ -1,24 +1,36 @@
 ﻿# E2E Test Results
 
-Date: 2026-12-21 (Batch 16C verification update; prior Batch 16B baseline 2026-12-20)
+Date: 2026-12-22 (Batch 16E final verification; Batch 16C/16D history preserved below)
 Repo: `D:\p` (master)
 Commits under test:
 - App/E2E fixes: `911a81f` (`test(e2e): expand real-browser smoke suite with full module CRUD coverage`, includes `59ced33` automation fix and `69e8927` assistant error-visibility fix)
-- Evidence commit: this Batch 16C docs update commit (see git log)
+- Docs/build/baseline HEAD at Batch 16E: `53b1fa2` (no app/backend/native source changes after `911a81f`)
 
-Environment: local Windows, real Expo web static export (`dist-web-b16c` served by `npx serve -s` on `http://localhost:4173`), real Spring Boot backend jar (`backend/target/personal-ai-os-backend-0.1.0.jar`, Java 25.0.1) on `http://localhost:8080`, real PostgreSQL 16.10 on `127.0.0.1:5432` (`personal_ai_os_e2e`, Flyway-migrated), real Chrome (Playwright channel `chrome`, headless). No mocked API responses.
+Environment: local Windows, real Expo web static export (`dist-web-b16c` served by `npx serve -s` on `http://localhost:4173`), real Spring Boot backend jar (`backend/target/personal-ai-os-backend-0.1.0.jar`, Java 25.0.1 runtime) on `http://localhost:8080`, real PostgreSQL 16.10 on `127.0.0.1:5432` (`personal_ai_os_e2e`, Flyway V1-V5), real Chrome (Playwright channel `chrome`, headless). No mocked API responses.
 
-## Summary
+## Summary (Batch 16E)
 
 | Area | Result |
 |---|---|
-| Real browser E2E (Chrome + real web + real backend + real PostgreSQL) | **PASS** (48/48 checks: smoke 10/10, comprehensive 38/38) |
-| Workspace upload/download proof (real backend storage) | **PASS** (uploaded real `.txt` fixture; download SHA-256 matched upload SHA-256) |
-| TypeScript (`npx tsc --noEmit`) | **PASS** (Batch 16C rerun after app fixes) |
-| Expo web export (`npx expo export --platform web --output-dir dist-web-b16c`) | **PASS** (Batch 16C rerun after app fixes) |
-| Android debug APK (fresh build from current HEAD) | **IN PROGRESS / NOT COMPLETE** (Batch 16D build3 still running; active CMake/native compile observed 2026-12-22; stale 2026-12-17 APK unchanged; no fresh APK produced yet) |
+| Real browser E2E (Chrome + real web + real backend + real PostgreSQL) | **PASS** (48/48: smoke 10/10, comprehensive 38/38) — fresh Batch 16E rerun |
+| Workspace upload/download proof (real backend storage) | **PASS** (real `.txt` upload/download SHA-256 matched: `446545606c4c77007abe4fa7c7c6c3c9dc8e1b2e8f608e763d7c406a2f84ee67`) |
+| Web preview (`http://localhost:4173`) | **PASS** (200; verified via real browser E2E) |
+| Backend health (`http://localhost:8080/actuator/health`) | **PASS** (200 `{"groups":["liveness","readiness"],"status":"UP"}`) |
+| PostgreSQL connectivity | **PASS** (psql select on `personal_ai_os_e2e`; Flyway schema version 5) |
+| Backend tests (real PostgreSQL, `mvn test`) | **PASS** (32/32: AuthSecurity 7, AuthSmtpDelivery 2, BackendApi 16, Health 2, LocalFileStorage 2, WorkspaceFileStorage 2, WorkspaceStorageFailure 1) |
+| TypeScript (`npx tsc --noEmit`) | **PASS** (`tsc_exit=0`) |
+| Expo web export (`npx expo export --platform web --output-dir dist-web-b16c`) | **PASS** (export from current source verified newer than latest `src/`/`app/` edit) |
+| Android debug APK (fresh build) | **PASS** — `BUILD SUCCESSFUL in 38m 18s`; `deliverables\Personal-AI-OS-debug.apk`, 410,418,443 bytes, SHA-256 `C93C447F6545D008C984D32352E711ACA5B5821F1612E06D94700A553FCC7CCD` (see `docs/ANDROID_RELEASE_BUILD.md`) |
 | Android physical device E2E (Infinix Note 10) | **BLOCKED** (no device connected/authorized via ADB) |
-| Backend integration (real PostgreSQL) | PASS in prior Batch 16 evidence (32/32); no backend source changes in Batch 16C |
+| Public web deployment | **NOT TESTED / NOT DEPLOYED** (local preview only) |
+
+### Batch 16E runtime/evidence
+
+- Services: PostgreSQL 16.10 `127.0.0.1:5432`; backend `http://localhost:8080` (PID 14064, health 200); static web preview `http://localhost:4173` (`serve -s dist-web-b16c`, PID 16316 wrapper / 17320 listener).
+- Live E2E: `E2E_OUT_DIR=D:\Temp\opencode\b16e-e2e`, log `D:\Temp\opencode\b16e_e2e.log`; user `browser_e2e_1797957122341@example.test`; 48/48 PASS; 35 screenshots; 0 page errors; 0 failed requests; 2 expected console errors (503 assistant provider-not-configured `C32`, 401 invalid-credentials probe `C39`).
+- All Phase 3 surfaces verified through the real E2E: welcome/login/register/onboarding, real backend auth, dashboard/modules/navigation, Assistant (real 503 handling), Finance, Productivity, Study, Career, Workspace folder/upload/download SHA-256/update/delete, Automation create/edit/toggle/run/history/delete, Activity + seeded notification read/unread/dismiss, Global Search, theme toggle/persistence, responsive mobile/tablet.
+- Backend test log: `D:\Temp\opencode\b16e_mvn_test.log` (32 tests, 0 failures, 0 errors, BUILD SUCCESS).
+- No app/backend source change was needed in Batch 16E; only docs/README/.gitignore changes.
 
 ## Batch 16B result correction (evidence-based)
 
@@ -139,20 +151,21 @@ No unexpected console errors, no page errors, no failed requests.
 
 The first post-fix rerun failed at `C39` with a real `429 RATE_LIMITED` from `POST /api/v1/auth/login` because repeated real E2E runs exhausted the real DB-backed auth throttle counters in `personal_ai_os_e2e`. This confirms throttle behavior is active; it also means the local test DB accumulated throttle rows across runs. For the final verification run only, `auth_throttle_counters` was cleared in the **local test database** and the suite was rerun; the final passing run recorded the expected `401` invalid-credentials response. No product rate-limit logic was weakened.
 
-## Android build / device status (Batch 16C/16D)
+## Android build / device status (Batch 16E final)
 
-- ADB recheck (2026-12-22): `adb devices -l` => no connected devices / daemon started, empty list. **Device E2E BLOCKED**.
-- Existing stale APK: `android/app/build/outputs/apk/debug/app-debug.apk` (131,601,794 bytes, 2026-12-17 21:29:46 +05:00, SHA-256 `F89BDD6DA06282DBA0783CAA0FA84B0276A0724A6855CCAF64DD38E1A20C7881`) predates current HEAD and is **not** accepted as proof.
-- Fresh debug builds (no duplicates started; no active build terminated):
-  - build2 (`D:\Temp\opencode\b16c_gradle_build2.log`) interrupted by harness restart (last write 2026-12-21 23:35:04, no `BUILD SUCCESSFUL`/`BUILD FAILED`).
-  - build3 (`D:\Temp\opencode\b16c_gradle_build3.log`, wrapper PID 11220, 2026-12-22): `gradlew.bat assembleDebug --console=plain` in `D:\p\android` with `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`, `ANDROID_HOME=D:\Android\Sdk`, `GRADLE_USER_HOME=D:\DevCache\gradle`.
-  - Observed active state (2026-12-22 00:51:20): Java + active `clang++`/`ninja` native CMake compilation (expo/react-native native modules); log still updating; APK unchanged.
-  - Status at report time: **BUILD STILL RUNNING, NOT COMPLETE**. No fresh debug APK timestamp/SHA-256/package/version verification is claimed.
+- Fresh build completed: `BUILD SUCCESSFUL in 38m 18s` (Gradle `assembleDebug`, log `D:\Temp\opencode\b16c_gradle_build3.log`; 780 tasks: 286 executed, 494 up-to-date).
+- Fresh APK: `D:\p\android\app\build\outputs\apk\debug\app-debug.apk` — 410,418,443 bytes, 2026-12-22 00:56:22 +05:00, SHA-256 `C93C447F6545D008C984D32352E711ACA5B5821F1612E06D94700A553FCC7CCD`.
+- Verified: package `com.aistudio.personalaios.vxkmpq`, versionName `0.1.0`, versionCode `1`, label `Personal AI OS`, launchable `MainActivity`, minSdk 24 / targetSdk 36 / compileSdk 37, debug variant, APK Signature Scheme v2 verified with Android Debug cert (SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`), `zipalign -c -v 4` exit 0, `aapt dump badging` exit 0.
+- Delivery copy: `D:\p\deliverables\Personal-AI-OS-debug.apk` (gitignored) — SHA-256 matches original (`C93C447F...7CCD`).
+- Source basis: build started at `e1215c9`; HEAD at verification `53b1fa2` (docs-only commits between them; zero app/backend/native source diffs).
+- ADB recheck (2026-12-22): `adb devices -l` => no connected/authorized devices. **Physical-device E2E BLOCKED; install/launch/logcat NOT TESTED.**
+- Old stale 2026-12-17 debug APK and old release APK are superseded/not accepted.
 
 ## Not executed / blocked
 
-- Real external SMTP provider live verification (blocked; unconfigured path returns explicit 503 in prior evidence).
-- S3-compatible storage live verification (blocked; no credentials/bucket).
-- Docker runtime validation / public deployment / TLS / secret-manager / backup-restore on real infra.
-- Android physical-device install/launch/logcat/E2E on Infinix Note 10 (blocked: no ADB device).
-- Fresh Android debug APK completion (Batch 16D build3 still in progress at report time; no fresh APK).
+- Real external SMTP provider live verification (blocked; unconfigured path returns explicit 503 in prior evidence; local SMTP delivery integration test passed with local test server).
+- S3-compatible storage live verification (blocked; no credentials/bucket; local disk provider verified).
+- Docker runtime validation / public deployment / TLS / secret-manager / backup-restore on real infra (NOT TESTED).
+- Android physical-device install/launch/logcat/E2E on Infinix Note 10 (BLOCKED: no ADB device).
+- Public web URL deployment (NOT DEPLOYED; local preview `http://localhost:4173` only).
+- Release-signed Android build (NOT TESTED; debug APK only).
