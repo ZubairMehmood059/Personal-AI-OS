@@ -33,6 +33,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.aistudio.personalaios.vxkmpq',
     permissions: ['INTERNET'],
+    allowBackup: false,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: BRAND_NAVY,

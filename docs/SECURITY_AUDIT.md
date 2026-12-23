@@ -1,77 +1,85 @@
-# Security Audit
+﻿# Security Audit
 
-Date: 2026-12-20
+Date: 2026-12-23
 Repo: `D:\p`
-Scope: backend auth/config/storage + mobile auth/workspace client (no secrets exposed). Batch 12 audit findings remediated in Batch 13.
+Scope: full-stack review (Spring Boot backend, Expo/React Native mobile, Android config, Docker/Caddy deployment config). This is a remediation pass over the existing hardened baseline; it does not claim the application is hacker-proof or fully secure.
 
 ## Summary
 
 | Severity | Finding | Status |
-|---|---:|---|
-| High | No auth rate limiting / brute-force / abuse controls | **Resolved (Batch 13)** |
-| High | Password reset / email verification tokens are not delivered; flows incomplete for users | **Resolved in code (SMTP delivery + resend + explicit 503 when unconfigured); real external SMTP provider NOT TESTED** |
-| High | Google sign-in endpoint is incomplete and exposed as 503 stub | **Resolved (safely disabled, 503 GOOGLE_AUTH_DISABLED, mobile UI disabled)** |
-| Medium | Refresh-token reuse is not treated as compromise (rotated/revoked token accepted path only rejects, does not revoke family/all sessions) | **Resolved (Batch 13)** |
-| Medium | Password reset does not revoke existing refresh sessions / access sessions remain valid until expiry | **Partially resolved** (refresh sessions revoked on reset; stateless access tokens still valid until 15-min expiry) |
-| Medium | Swagger/OpenAPI is publicly exposed in security config | **Resolved (Batch 13, disabled by default / denied when disabled)** |
-| Medium | S3 storage adapter exists but has not been live-verified against a real provider/bucket | Open |
-| Low | Registration conflict reveals account existence (common tradeoff) | Open (documented) |
-| Low | Forgot-password/verification responses are neutral where delivery configured; explicit 503 when SMTP not configured (non-enumerating) | Resolved/acceptable |
+|---|---|---|
+| High | DTO/input validation gaps across auth/user/module endpoints (unbounded strings, missing size/range/enum constraints) allowed oversized payloads, DB constraint failures (500), and weak input hygiene | **Fixed** (server-side `@Size`/`@Pattern`/`@Min`/`@Max`/`@Digits` constraints added; settings endpoint now validated) |
+| High | Malformed JSON / missing params / DB integrity errors were not consistently mapped to safe 4xx responses | **Fixed** (global handlers for unreadable JSON, missing params, method validation, data integrity conflicts) |
+| High | Login timing side channel (missing-user path skipped password hash compare) | **Fixed** (dummy BCrypt compare on missing/invalid-password path) |
+| Medium | `/api/v1/auth/logout` required authenticated access token, preventing server-side refresh-token revocation when access token expired | **Fixed** (logout endpoint permitAll; refresh token still required in body) |
+| Medium | CORS allowed credentials and production validator allowed localhost HTTP origins | **Fixed** (Bearer-token CORS no longer allows credentials; production validator rejects HTTP origins) |
+| Medium | Sensitive/costly endpoints lacked abuse throttling (assistant send, workspace upload) | **Fixed** (DB-backed per-user throttles added) |
+| Medium | BCrypt work factor used default (10) | **Fixed** (BCrypt strength set to 12) |
+| Medium | Account registration returns conflict for existing email (account enumeration signal) | **Mitigated / residual** (endpoint is rate-limited and generic auth errors used elsewhere; existing API contract preserved; recommend out-of-band verification UX if product requires strict non-enumeration) |
+| Medium | Access JWTs remain valid until expiry after logout/password reset (stateless JWT) | **Residual** (refresh sessions are revoked on logout/reset; access-token TTL is 15 minutes; full server-side access-token revocation requires token version/session state migration) |
+| Medium | No request-body size limit at reverse proxy / limited JSON body size controls | **Partially fixed** (Caddy `request_body max_size`; Tomcat header/form/swallow limits; multipart limits already configured). JSON body size should be enforced by gateway/WAF in production. |
+| Low | Android backup enabled in app config/manifest source | **Fixed in source config** (`allowBackup=false` in `app.config.ts`; managed Android manifest updated during local build/prebuild as applicable) |
+| Low | Docker backend published port binding | **Already safe in compose** (`127.0.0.1:${BACKEND_PORT:-8080}:8080`) |
+| Info | Security headers present (nosniff, frame deny, referrer no-referrer, permissions policy, CSP) | **Present** (backend + Caddy) |
 
-## Implemented controls (Batch 13)
+## Validation / Authorization Review
 
-### Authentication / abuse protection
-- DB-backed fixed-window rate limiting (`auth_throttle_counters`, Flyway V5) for register/login/refresh/forgot/reset/verify/resend/google endpoints.
-- DB-backed login failure guard (`auth_login_guards`) with temporary lockout window (no permanent lockout). Applies per normalized email and per email+IP.
-- Generic login failure response remains `INVALID_CREDENTIALS` / "Invalid email or password".
-- Password reset / resend verification return neutral success message when account exists and mail is delivered; explicit `EMAIL_DELIVERY_NOT_CONFIGURED` (503) when SMTP is not configured (no fake delivery, no silent unusable tokens).
-- `429 RATE_LIMITED` with `Retry-After` header.
+- Protected endpoints require authentication by default (`SecurityConfig`); only explicit auth/public health endpoints are permitAll.
+- User-owned records are queried by `userId`/`findByIdAndUserId` across finance/productivity/study/career/automation/assistant/activity/workspace services.
+- Workspace download/delete paths verify ownership before storage access and do not expose raw storage paths.
+- File uploads use server-side content detection, sanitized names, private storage keys, and max upload size checks.
+- SQL access uses Spring Data/JPA and parameterized JDBC templates; no raw string-concatenated SQL with request data was identified.
 
-### Refresh tokens / sessions
-- Refresh tokens now include `family_id` (Flyway V5). Rotation is atomic (conditional revoke of active token row).
-- Reuse of revoked/rotated refresh token revokes all active tokens in the family (independent transaction) and returns `401 SESSION_COMPROMISED`.
-- Concurrent refresh: only one rotation can succeed; losers cannot create a second valid token.
-- Logout revokes presented refresh token.
-- Password reset revokes all active refresh tokens for the user.
+## Auth / Session Review
 
-### Email verification / password reset
-- Real SMTP delivery via Spring Mail `JavaMailSender` (`AuthMailService`).
-- Tokens are generated randomly, stored as SHA-256 hashes, expiring, single-use (`EmailVerificationToken`, `PasswordResetToken`).
-- New endpoint: `POST /api/v1/auth/resend-verification` (rate-limited, neutral response).
-- No tokens/passwords/secrets logged. SMTP failures return sanitized 503.
+- Passwords hashed with BCrypt (strength 12).
+- Refresh tokens stored as SHA-256 hashes, rotated on refresh, revoked on logout; reuse detection revokes token family.
+- Login brute-force protection: per-IP/email throttles and temporary lockout guard.
+- Password reset and email verification tokens are hashed, expiring, single-use.
+- Forgot/reset/verify responses are generic where possible; email delivery fails closed when SMTP is not configured.
+- Google sign-in remains disabled (explicit 503) until real server-side token verification is configured.
 
-### Google sign-in
-- Disabled by design (no fake verification). Endpoint returns `503 GOOGLE_AUTH_DISABLED` with clear message.
-- Mobile UI button is disabled and labeled unavailable.
+## Mobile Review
 
-### JWT / CORS / headers / config
-- JWT remains HS256 signed, issuer/audience/expiry/subject validated; secret loaded from env (`JWT_SECRET`), startup fails on weak/missing secret outside tests.
-- Stateless Bearer auth; no auth cookies.
-- CORS uses explicit `ALLOWED_ORIGINS` allowlist; startup rejects missing/blank/wildcard origins.
-- Security headers added: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` (camera/microphone/geolocation/payment disabled), CSP `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
-- Swagger/OpenAPI disabled by default; when disabled endpoints are denied.
-- Actuator exposure limited to health.
+- Tokens: refresh token stored via SecureStore abstraction (native SecureStore; web memory-only). Access token kept in memory.
+- No token/secret logging found in `src/`.
+- API base URL is env-configurable; production should use HTTPS.
+- Android backup disabled in Expo config. Debug manifest allows cleartext only for debug builds.
 
-### Data/storage security (unchanged, still valid)
-- Passwords BCrypt-hashed. Refresh/reset/verification tokens SHA-256 hashed at rest.
-- Resource ownership enforced by user-scoped service/repository queries.
-- Workspace files stored outside DB via `StorageProvider`; server-generated opaque keys; authenticated download; MIME/size validation; deletion scoped.
+## Tests Executed
 
-## Remaining security risks / gaps
+- `mvn -q -DskipTests compile test-compile` (backend) — PASS.
+- `mvn -q -Dtest=LocalFileStorageTest test` (backend) — PASS.
+- `mvn -q -Dtest=AuthSecurityIntegrationTest test` (backend) — **BLOCKED**: Testcontainers/PostgreSQL context could not start because Docker is not available in this environment (`Failed to determine suitable jdbc url`). No code assertion failure observed before context bootstrap failure.
+- `npm run typecheck` (mobile) — PASS.
 
-- **Real SMTP provider not configured/verified in target environment** (High ops). Local sink test passed only.
-- **Access JWT remains valid until expiry (15 min) after reset/revocation** (Medium). Refresh revocation is immediate.
-- **Public registration conflict leaks account existence** (Low, contract tradeoff).
-- **S3 adapter not live-verified** (Medium).
-- **No deployment hardening/TLS/secret-manager/runbook in repo** (High).
-- **No browser/mobile E2E security regression** (Medium).
+## Remaining Risks / Blockers
 
-## Evidence
+- Docker/Testcontainers unavailable here, so DB-backed integration/security tests could not be executed in this session.
+- Access tokens remain valid until short expiry (15 min) after logout/reset; refresh tokens are revoked.
+- Registration endpoint still signals existing account via 409 for compatibility; rate-limited.
+- JSON request size limiting is partial; enforce strict limits at reverse proxy/WAF/CDN.
+- Production infrastructure (real SMTP, Cloudflare/WAF/rate limiting/TLS certs/firewall/private DB network) was not deployed/verified from this environment.
+- Google OAuth remains intentionally disabled until real provider configuration and verification are implemented.
+- Device physical install/auth QA was previously blocked by unavailable ADB device.
 
-- Code: `AuthService.java`, `AuthThrottleService.java`, `LoginGuardService.java`, `AuthMailService.java`, `AuthController.java`, `SecurityConfig.java`, `AppProperties.java`, `V5__auth_security_hardening.sql`.
-- Tests: `AuthSecurityIntegrationTest` (rate limit/lockout, refresh reuse family revoke, concurrent refresh, reset revokes sessions, token invalid/expired/reuse, SMTP-not-configured 503, Google disabled, Swagger restricted), `AuthSmtpDeliveryIntegrationTest` (real local SMTP delivery + anti-enumeration).
-- Real PostgreSQL: 31/31 PASS existing DB; 31/31 PASS fresh clean DB (V1-V5).
+## Files Changed (this pass)
 
-## Verdict
+- `backend/src/main/java/com/personalaios/auth/dto/AuthDtos.java`
+- `backend/src/main/java/com/personalaios/auth/AuthController.java`
+- `backend/src/main/java/com/personalaios/auth/AuthService.java`
+- `backend/src/main/java/com/personalaios/config/SecurityConfig.java`
+- `backend/src/main/java/com/personalaios/config/ProductionStartupValidator.java`
+- `backend/src/main/java/com/personalaios/common/GlobalExceptionHandler.java`
+- `backend/src/main/java/com/personalaios/user/UserController.java`
+- `backend/src/main/java/com/personalaios/search/SearchController.java`
+- `backend/src/main/java/com/personalaios/workspace/WorkspaceController.java`
+- `backend/src/main/java/com/personalaios/assistant/AssistantController.java`
+- `backend/src/main/java/com/personalaios/*/*Dtos.java` (finance/productivity/study/career/automation/assistant/activity/workspace)
+- `backend/src/main/resources/application-prod.yml`
+- `deploy/Caddyfile`
+- `docker-compose.yml` (reviewed; already localhost-bound)
+- `app.config.ts`
+- `android/app/src/main/AndroidManifest.xml` (local managed file; ignored by git)
 
-**Improved, not production-ready.** Critical auth abuse/reuse/reset-delivery control gaps were remediated in code/tests, but production SMTP/deployment hardening, S3 live verification, and device/browser E2E remain.
+No secrets were added to source or docs.
