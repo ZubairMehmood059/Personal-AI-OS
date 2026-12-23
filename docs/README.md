@@ -1,9 +1,13 @@
-# Documentation Index
+﻿# Documentation Index
 
 Personal AI OS documentation is grouped below by topic. Existing document filenames are preserved so historical evidence links stay stable.
 
 ## Start here
 - [Project README](../README.md) — setup, local web preview, backend, Android build, checks
+- [Architecture](ARCHITECTURE.md) — actual system/frontend/backend/storage architecture
+- [Project Structure](PROJECT_STRUCTURE.md) — folder/file map and purpose
+- [Development Guide](DEVELOPMENT_GUIDE.md) — local setup, run, test, build commands
+- [API Documentation](API_DOCUMENTATION.md) — actual API routes and auth/error notes
 - [E2E Test Results](E2E_TEST_RESULTS.md) — latest real-browser + backend verification and historical Batch 16B correction
 - [Release Blockers](RELEASE_BLOCKERS.md) — current open/blocked items and production stance
 - [Device Compatibility](DEVICE_COMPATIBILITY.md) — tested runtimes and device status
@@ -15,6 +19,7 @@ Personal AI OS documentation is grouped below by topic. Existing document filena
 - [E2E Test Results](E2E_TEST_RESULTS.md)
 - [Test Coverage Audit](TEST_COVERAGE_AUDIT.md)
 - [Final Test Report (historical)](FINAL_TEST_REPORT.md)
+- [Final Release Audit (not started)](FINAL_RELEASE_AUDIT.md)
 - [PostgreSQL Verification Report](POSTGRESQL_VERIFICATION_REPORT.md)
 - [Batch 9 Verification Recovery](BATCH9_VERIFICATION_RECOVERY.md)
 
@@ -45,6 +50,7 @@ Backend-specific architecture/API/schema/security docs live under [`backend/docs
 - [Security Audit](SECURITY_AUDIT.md)
 - [Security Operations](SECURITY_OPERATIONS.md)
 - [Production Readiness Audit](PRODUCTION_READINESS_AUDIT.md)
+- [Production Security Checklist](PRODUCTION_SECURITY_CHECKLIST.md)
 - [Open Production Blockers](OPEN_PRODUCTION_BLOCKERS.md)
 - [Environment Configuration](ENVIRONMENT_CONFIGURATION.md)
 

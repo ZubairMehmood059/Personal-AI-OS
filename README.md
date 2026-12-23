@@ -146,7 +146,17 @@ Physical-device testing on Infinix Note 10 is **BLOCKED** until a device is conn
 
 ## Documentation
 
-Start at [`docs/README.md`](docs/README.md) for an index of architecture, testing, deployment and audit documents. Key entry points:
+Start at [`docs/README.md`](docs/README.md) for the full index. Core GitHub-ready docs:
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Project Structure](docs/PROJECT_STRUCTURE.md)
+- [Development Guide](docs/DEVELOPMENT_GUIDE.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Security Audit](docs/SECURITY_AUDIT.md)
+- [Production Security Checklist](docs/PRODUCTION_SECURITY_CHECKLIST.md)
+- [Final Release Audit](docs/FINAL_RELEASE_AUDIT.md) (not started)
+
+Key evidence/ops docs:
 
 - [E2E Test Results](docs/E2E_TEST_RESULTS.md) — real-browser + backend evidence
 - [Android Release Build](docs/ANDROID_RELEASE_BUILD.md) — APK build/verification

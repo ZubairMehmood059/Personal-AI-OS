@@ -1,6 +1,13 @@
-﻿node_modules/
+﻿# Dependencies / caches
+node_modules/
 .expo/
 .expo-shared/
+.npm/
+.yarn/
+.pnpm-store/
+coverage/
+
+# Build outputs
 dist/
 dist-*/
 web-build/
@@ -10,24 +17,43 @@ android/build/
 ios/build/
 backend/target/
 backend/data/
+
+# Environment / secrets (keep only *.env.example tracked)
 .env
+.env.*
 .env.local
 .env.*.local
 .env.production
 backend/.env
+backend/.env.*
 backend/.env.local
 backend/.env.production
 deploy/.env
+deploy/.env.*
+!.env.example
+!backend/.env.example
+
+# Signing / credentials (never commit)
+*.jks
+*.keystore
+*.pem
+*.p12
+*.key
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# OS / IDE / temp
 *.log
 .DS_Store
 Thumbs.db
-coverage/
+.vscode/
+.idea/
+.tmp/
 
 # Local prebuild/build outputs (managed)
 android/
-.vscode/
-.tmp/
-
 
 # Delivery artifacts (large local APK copies)
 deliverables/
