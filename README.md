@@ -1,173 +1,266 @@
-# Personal AI OS
+﻿# Personal AI OS
 
-Personal AI OS is a cross-platform personal productivity operating system: an Expo / React Native client (web + Android) backed by a real Spring Boot + PostgreSQL API covering seven modules (Finance, Productivity, Study, Career, Workspace, Automation, Assistant) plus Dashboard, Activity/Notifications, Global Search and Profile/Settings.
+Personal AI OS is a cross-platform personal productivity operating system. It combines an Expo / React Native client (web + Android) with a Java Spring Boot + PostgreSQL backend to manage daily work across finance, productivity, study, career, workspace files, automation, assistant conversations, activity, search, and profile settings.
 
-- **Frontend:** Expo SDK 58, React 19, React Native 0.88, Expo Router, TypeScript (strict), Zustand, TanStack Query
-- **Backend:** Java 21, Spring Boot 4.2.0, Spring Security (JWT access + rotating refresh tokens), Flyway, PostgreSQL 16
-- **Storage:** authenticated backend-proxied upload/download; `local` disk provider verified locally, `s3` adapter available but not live-verified
-- **Status:** local real-browser E2E and backend real-PostgreSQL suites pass; **not production-ready** (see [Release Blockers](docs/RELEASE_BLOCKERS.md))
+> **Status:** functional local/dev build with real backend integration. **Not production-ready**. See [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md), [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), and [docs/FINAL_RELEASE_AUDIT.md](docs/FINAL_RELEASE_AUDIT.md).
 
-## Repository layout
+## Table of Contents
 
-```
+- [Overview](#overview)
+- [Core Features](#core-features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Environment Setup](#environment-setup)
+- [Run Locally](#run-locally)
+- [Commands](#commands)
+- [API / Backend](#api--backend)
+- [Security Notes](#security-notes)
+- [Documentation](#documentation)
+- [Future Updates](#future-updates)
+- [License](#license)
+
+## Overview
+
+Personal AI OS provides a single workspace for personal operations:
+
+- **Dashboard:** summary view across modules.
+- **Finance:** accounts, budgets, goals, transactions.
+- **Productivity:** tasks, reminders, routines, notes, goals.
+- **Study:** courses, assignments, exams, study blocks.
+- **Career:** goals, skills, milestones, projects, applications.
+- **Workspace:** folders/documents, private file upload/download.
+- **Automation:** workflows and run logs (safe local run recording; external side effects require configured integrations).
+- **Assistant:** thread/message UI backed by a real AI provider only when configured (no fake AI responses).
+- **Activity/Notifications:** activity feed and notification state.
+- **Global Search:** cross-module search.
+- **Profile/Settings:** profile and app settings.
+
+## Core Features
+
+- Real frontend-to-backend API integration (backend mode; no mock fallback in backend mode).
+- JWT access + rotating refresh-token auth with server-side refresh-token revocation/rotation.
+- User-owned data access (records scoped by authenticated user ID).
+- PostgreSQL persistence with Flyway migrations.
+- Private workspace file storage (local provider verified; S3 adapter implemented, not live-verified).
+- Expo web export + Android native project support.
+
+## Tech Stack
+
+### Frontend
+- **Expo SDK:** ~58.0.0
+- **React:** 19.3.0
+- **React Native:** 0.88.0
+- **Expo Router:** ~58.1.0
+- **TypeScript:** ~5.8.2 (strict)
+- **State/data:** Zustand ^5.0.3, TanStack React Query ^5.66.9
+- **UI/supporting libs:** React Native Reanimated, Gesture Handler, Safe Area Context, Screens, SVG, Expo Secure Store, Async Storage, Document Picker, File System, etc. (see `package.json`)
+
+### Backend
+- **Java:** 21
+- **Spring Boot:** 4.2.0
+- **Security:** Spring Security, JWT (`jjwt` 0.12.6), BCrypt
+- **Data:** Spring Data JPA, PostgreSQL 16, Flyway
+- **Validation/API:** Jakarta Validation, Spring Web MVC, Actuator
+- **Storage/optional integrations:** AWS SDK S3 2.31.0 (adapter), Spring Mail (SMTP), OpenAI-compatible AI provider config
+- **Docs:** springdoc OpenAPI (disabled by default)
+
+### Tooling / Deployment
+- Docker Compose (PostgreSQL + backend + optional Caddy edge profile)
+- Caddy (optional reverse proxy/TLS profile)
+- Maven (backend build/tests)
+- Playwright script for browser E2E (`scripts/e2e-browser-smoke.mjs`)
+
+## Project Structure
+
+```text
 D:\p
-├─ app/                      Expo Router routes ((auth), (tabs), module/[module], gallery)
-├─ src/
-│  ├─ api/                   Typed API client, contracts, errors, per-domain API modules
-│  ├─ components/            UI by domain (glass, home, finance, productivity, study, career,
-│  │                         workspace, automation, assistant, activity, profile, charts, orb, layout)
-│  ├─ state/                 Zustand stores (auth, onboarding, theme, workspace, sync)
-│  ├─ repositories/          Backend sync engine + helpers
-│  ├─ services/              Session/auth orchestration
-│  ├─ lib/                   Utilities (incl. secure storage policy)
-│  ├─ hooks/, navigation/, theme/, data/
-├─ backend/
-│  ├─ src/main/java/com/personalaios/   auth, users, dashboard, finance, productivity,
-│  │                                    study, career, workspace, automation, assistant,
-│  │                                    activity, search, common, config
-│  ├─ src/main/resources/db/migration/  Flyway V1..V5
-│  ├─ src/test/java/com/personalaios/   Real-PostgreSQL integration + unit tests (32 tests)
-│  ├─ docs/                             Backend architecture, API contracts, schema, security
-│  ├─ pom.xml, Dockerfile, .env.example
-├─ docs/                     Verification, audits, E2E, release, deployment, DR docs
-├─ scripts/e2e-browser-smoke.mjs        Real-browser Playwright E2E (48 checks: 10 smoke + 38 comprehensive)
-├─ deploy/Caddyfile          Optional HTTPS reverse proxy
-├─ plugins/                  Expo config plugins for Android CMake/Gradle settings
-├─ assets/                   App icons and splash assets
-├─ deliverables/             Local delivery artifacts (gitignored; contains verified debug APK)
-├─ app.config.ts, eas.json, tsconfig.json, package.json, docker-compose.yml, .env.example
-└─ android/                  Generated native Android project (gitignored; Gradle build root)
+├─ app/                  # Expo Router routes (auth, tabs, module screens)
+├─ src/                  # Frontend source
+│  ├─ api/               # Typed API client/contracts/domain API modules
+│  ├─ components/        # UI components by domain
+│  ├─ state/             # Zustand stores
+│  ├─ services/          # Session/secure-storage services
+│  ├─ repositories/      # Sync/repository helpers
+│  ├─ lib/ hooks/ theme/ navigation/ data/
+├─ backend/              # Spring Boot API
+│  ├─ src/main/java/com/personalaios/   # controllers/services/repos/entities/config
+│  ├─ src/main/resources/db/migration/  # Flyway SQL migrations (V1..V5)
+│  ├─ src/test/java/com/personalaios/   # tests
+│  ├─ Dockerfile
+│  ├─ pom.xml
+│  └─ .env.example
+├─ docs/                 # Architecture, API, security, deployment, audit/test evidence
+├─ deploy/               # Caddyfile
+├─ scripts/              # E2E and audit scripts
+├─ plugins/              # Expo config plugins
+├─ assets/               # icons/splash
+├─ android/              # generated native Android project (gitignored/local)
+├─ .env.example
+├─ app.config.ts
+├─ docker-compose.yml
+├─ eas.json
+├─ package.json
+└─ README.md
 ```
 
-> **Do not rename/move** `app/`, `src/`, `android/`, or the Expo/Metro/Gradle config files: Expo Router, the `@/*` TypeScript alias, and the native Android project depend on this layout. `android/` is generated locally and intentionally not tracked.
+For details, see [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Prerequisites
 
-- Node.js 24 + npm 11 (verified with v24.12.0 / 11.21.2)
-- PostgreSQL 16 (local cluster or Docker Compose)
-- JDK 21 (Android Studio JBR verified at `C:\Program Files\Android\Android Studio\jbr`)
-- Android SDK at `D:\Android\Sdk` (build-tools 37.0.0, platform-tools)
-- Chrome (for the Playwright smoke script)
+- Node.js 24+ and npm 11+ (verified: Node v24.12.0 / npm 11.21.2)
+- JDK 21
+- PostgreSQL 16
+- Android Studio + Android SDK (for Android builds)
+- Docker (optional for compose; required for Testcontainers-based integration tests)
 
-## Quick start — local web preview + real backend
+## Environment Setup
 
-### 1. PostgreSQL
+Copy templates locally (do not commit real `.env` files):
 
+- Frontend: `.env.example` -> `.env`
+- Backend: `backend/.env.example` -> `backend/.env`
+
+### Frontend env (main)
+- `EXPO_PUBLIC_AUTH_MODE=backend`
+- `EXPO_PUBLIC_API_BASE_URL=...` (optional; platform defaults exist)
+
+### Backend env (required)
+- `DB_URL`
+- `DB_USERNAME`
+- `DB_PASSWORD`
+- `JWT_SECRET` (>= 32 bytes)
+- `ALLOWED_ORIGINS` (explicit origins; HTTPS in production)
+
+Optional integrations are explicit: SMTP (email), AI provider, S3 storage, Google sign-in (disabled until real verification is configured).
+
+## Run Locally
+
+### 1) Start PostgreSQL
+Use a local PostgreSQL 16 instance, or:
 ```powershell
-# Example local cluster (or use docker compose with POSTGRES_PASSWORD set)
-$env:PGPASSWORD='<local-only-password>'
-psql -h 127.0.0.1 -p 5432 -U personal_ai_os_app -d personal_ai_os_e2e -c "select 1"
+cd D:\p
+docker compose up -d postgres
 ```
 
-### 2. Backend (real API on :8080)
-
-Configuration is environment-only (never commit real secrets). Flyway migrates the schema on startup.
-
+### 2) Start backend
 ```powershell
 cd D:\p\backend
-$env:DB_URL='jdbc:postgresql://127.0.0.1:5432/personal_ai_os_e2e'
-$env:DB_USERNAME='personal_ai_os_app'
-$env:DB_PASSWORD='<local-only-password>'
-$env:JWT_SECRET='<at-least-32-byte-local-secret>'
-$env:ALLOWED_ORIGINS='http://localhost:4173,http://127.0.0.1:4173'
-$env:STORAGE_LOCAL_ROOT='D:\Temp\opencode\workspace-uploads'
-java -jar target\personal-ai-os-backend-0.1.0.jar
-# health: http://localhost:8080/actuator/health
+# set required env vars (or use backend/.env)
+mvn spring-boot:run
 ```
+Health: `http://localhost:8080/actuator/health`
 
-See `.env.example`, `backend/.env.example` and `backend/docs/environment-setup.md`. Unconfigured email (SMTP), Google auth, AI provider and S3 return explicit errors; the app never substitutes mock data in backend mode.
-
-### 3. Frontend web preview (:4173)
-
-No `web` npm script exists by design; the verified path is a static Expo web export served locally:
-
+### 3) Run frontend (web)
+No `web` npm script is defined. Verified path:
 ```powershell
 cd D:\p
 $env:EXPO_PUBLIC_AUTH_MODE='backend'
-npx expo export --platform web --output-dir dist-web-b16c
-npx --yes serve -s dist-web-b16c -l 4173
+npx expo export --platform web --output-dir dist-web-local
+npx --yes serve -s dist-web-local -l 4173
 # open http://localhost:4173/welcome
 ```
-
-- API base URL resolves to `http://localhost:8080/api/v1` on web; override with `EXPO_PUBLIC_API_BASE_URL` if needed (`src/api/config.ts`).
-- Alternative dev server: `npx expo start --web`.
-- **Web session policy:** refresh tokens are memory-only on web (never localStorage/sessionStorage); a full browser reload returns to `/welcome` and requires re-login. Native uses SecureStore. Do not weaken this.
-
-### 4. Real-browser E2E (optional)
-
+Dev server alternative:
 ```powershell
-cd D:\p
-$env:E2E_WEB_URL='http://localhost:4173'
-$env:E2E_API_URL='http://localhost:8080/api/v1'
-$env:E2E_OUT_DIR='D:\Temp\opencode\b16e-e2e'
-$env:PW_CHANNEL='chrome'
-node scripts/e2e-browser-smoke.mjs
+npx expo start --web
 ```
 
-The script creates a real user via the UI and exercises auth, all tabs/modules, CRUD with reload/re-login persistence, Workspace real upload/download SHA-256 comparison, Automation, Activity/Notifications, Assistant explicit provider error, theme, responsive layout and console/network audit. Repeated runs against the same DB can hit the real auth rate limit; use a clean test DB or reset local throttle tables between runs.
-
-## Checks
-
+### 4) Run Android
 ```powershell
-# Frontend
-npx tsc --noEmit
-npx expo export --platform web --output-dir dist-web-b16c
+cd D:\p
+npm run android
+```
+For a physical device, set `EXPO_PUBLIC_API_BASE_URL` to a reachable LAN/HTTPS backend URL.
 
-# Backend (real PostgreSQL required; no H2/Testcontainers fallback)
+## Commands
+
+### Frontend
+```powershell
+npm install
+npm run start
+npm run android
+npm run typecheck
+npm run audit:design-system
+```
+
+### Backend
+```powershell
 cd D:\p\backend
-$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
-$env:DB_URL='jdbc:postgresql://127.0.0.1:5432/personal_ai_os_e2e'
-$env:DB_USERNAME='personal_ai_os_app'
-$env:DB_PASSWORD='<local-only-password>'
-$env:JWT_SECRET='<at-least-32-byte-local-secret>'
-$env:ALLOWED_ORIGINS='http://localhost:4173'
+mvn spring-boot:run
+mvn -DskipTests package
 mvn test
 ```
 
-## Android debug APK
+### Docker Compose
+```powershell
+cd D:\p
+docker compose up -d postgres
+docker compose up -d --build backend
+docker compose --profile edge up -d   # optional Caddy edge profile
+```
 
-The native `android/` project is already generated (`npx expo prebuild` only if regenerating). Build:
-
+### Android debug APK
 ```powershell
 cd D:\p\android
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 $env:ANDROID_HOME='D:\Android\Sdk'
-$env:GRADLE_USER_HOME='D:\DevCache\gradle'
 .\gradlew.bat assembleDebug --console=plain
 ```
 
-- Output: `android\app\build\outputs\apk\debug\app-debug.apk`
-- Verified delivery copy: `deliverables\Personal-AI-OS-debug.apk` (gitignored)
-- Native C++ compilation is slow on first build (~38 min verified); avoid cancelling and never start duplicate Gradle builds for the same project.
-- Package `com.aistudio.personalaios.vxkmpq`, version `0.1.0` (versionCode `1`), debug-signed (Android Debug certificate).
-- Exact build evidence, SHA-256 and verification commands: `docs/ANDROID_RELEASE_BUILD.md`.
+## API / Backend
 
-Physical-device testing on Infinix Note 10 is **BLOCKED** until a device is connected and authorized via ADB. For a physical device, set `EXPO_PUBLIC_API_BASE_URL` to a reachable LAN/HTTPS backend URL (not localhost / 10.0.2.2) before building.
+- Base URL (default): `http://localhost:8080/api/v1`
+- Auth: Bearer access token for protected endpoints.
+- Main route groups: `/auth`, `/users`, `/dashboard`, `/finance`, `/productivity`, `/study`, `/career`, `/workspace`, `/automation`, `/assistant`, `/activity`, `/notifications`, `/search`, `/health`.
+
+See [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) and [backend/docs/api-contracts.md](backend/docs/api-contracts.md).
+
+## Security Notes
+
+- Do not commit `.env` files, credentials, tokens, keystores, or build outputs.
+- CORS is allowlist-based; Swagger is disabled by default.
+- Refresh tokens are stored hashed server-side and rotated; reset revokes refresh sessions.
+- Web refresh token is memory-only (no localStorage/sessionStorage persistence).
+- Production hardening requires real deployment controls (HTTPS, private DB, WAF/rate limits, secret manager, monitoring, backups). No "fully secure" claim is made.
+
+See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) and [docs/PRODUCTION_SECURITY_CHECKLIST.md](docs/PRODUCTION_SECURITY_CHECKLIST.md).
 
 ## Documentation
 
-Start at [`docs/README.md`](docs/README.md) for the full index. Core GitHub-ready docs:
+Start at [docs/README.md](docs/README.md).
 
+Core docs:
 - [Architecture](docs/ARCHITECTURE.md)
 - [Project Structure](docs/PROJECT_STRUCTURE.md)
 - [Development Guide](docs/DEVELOPMENT_GUIDE.md)
 - [API Documentation](docs/API_DOCUMENTATION.md)
 - [Security Audit](docs/SECURITY_AUDIT.md)
 - [Production Security Checklist](docs/PRODUCTION_SECURITY_CHECKLIST.md)
-- [Final Release Audit](docs/FINAL_RELEASE_AUDIT.md) (not started)
+- [Final Release Audit](docs/FINAL_RELEASE_AUDIT.md) *(not started)*
 
-Key evidence/ops docs:
+## Future Updates
 
-- [E2E Test Results](docs/E2E_TEST_RESULTS.md) — real-browser + backend evidence
-- [Android Release Build](docs/ANDROID_RELEASE_BUILD.md) — APK build/verification
-- [Browser E2E Setup](docs/BROWSER_E2E_SETUP.md)
-- [Device Compatibility](docs/DEVICE_COMPATIBILITY.md)
-- [Release Blockers](docs/RELEASE_BLOCKERS.md)
-- [Backend docs](backend/docs/) — API contracts, schema, security, integrations
+Planned / not yet completed (requires implementation and verification):
+- Final release audit execution and sign-off evidence.
+- Production deployment verification (TLS, private DB, secrets manager, WAF/Cloudflare, backups/restore drill).
+- Real SMTP provider configuration and end-to-end email delivery verification.
+- Real AI provider production configuration/validation (if enabled).
+- Google sign-in completion with server-side token verification.
+- S3 live verification in a real environment.
+- Physical Android device QA (install/login/offline/permissions) on target device.
+- CI pipeline for automated typecheck/tests/build checks.
 
-## Security and data rules
+## Development / Contribution Notes
 
-- Never commit `.env`, credentials, tokens or build outputs; only `.env.example` files are tracked.
-- Backend auth uses short-lived JWT access tokens and rotating DB-stored refresh tokens with family revocation; password reset revokes sessions; DB-backed login throttling is active.
-- CORS is an explicit allowlist (`ALLOWED_ORIGINS`); Swagger is disabled by default; production startup validation rejects unsafe defaults.
-- Workspace files use opaque server-side storage keys and authenticated download endpoints; local disk provider verified, S3 not live-verified.
+- Preserve existing architecture and working features.
+- Use meaningful commits and do not commit secrets.
+- Add Flyway migrations for schema changes (do not edit applied migrations destructively).
+- Run `npm run typecheck` and backend tests before release changes.
+
+## Author / Credits
+
+- **Zubair Mehmood** — Project author
+
+## License
+
+No `LICENSE` file is currently included in this repository. Until a license is added, treat the project as **all rights reserved by the owner** (no permission granted for reuse/distribution beyond what GitHub/platform terms require for viewing the repository).
