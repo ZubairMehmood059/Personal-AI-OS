@@ -3,13 +3,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
-import { radii } from '@/theme';
+import { radii, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'responding';
@@ -21,6 +23,7 @@ export interface AiOrb3DProps {
   onLongPress?: () => void;
   onStateChange?: (state: OrbState) => void;
   size?: number;
+  compact?: boolean;
 }
 
 const STATE_LABEL: Record<OrbState, string> = {
@@ -38,67 +41,70 @@ const DURATION: Record<OrbState, number> = {
 };
 
 /**
- * Web fallback for the native Skia 3D orb. Keeps the same API and a
- * visually coherent 3D-rotating presence; the full Skia orb renders on Android/iOS.
+ * Web fallback for the native Skia 3D orb. Keeps the same API and
+ * state-synchronized floating, refraction sheen, and ambient glow while
+ * respecting reduced-motion accessibility settings.
  */
-export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOrb3DProps) {
+export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220, compact = false }: AiOrb3DProps) {
   const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const t = useSharedValue(0);
   const inner = size * 0.64;
 
   useEffect(() => {
+    cancelAnimation(t);
+    if (reducedMotion) {
+      t.value = 0.25;
+      return;
+    }
     t.value = 0;
     t.value = withRepeat(
       withTiming(1, { duration: DURATION[state], easing: Easing.linear }),
       -1,
       false,
     );
-  }, [state, t]);
+    return () => cancelAnimation(t);
+  }, [reducedMotion, state, t]);
 
   const ringA = useAnimatedStyle(() => {
     const deg = t.value * 360;
     return {
-      transform: [
-        { perspective: 900 },
-        { rotateX: '68deg' },
-        { rotateZ: `${deg}deg` },
-      ],
-      opacity: 0.95,
+      transform: [{ perspective: 900 }, { rotateX: '68deg' }, { rotateZ: `${deg}deg` }],
+      opacity: state === 'listening' ? 1 : 0.92,
     };
   });
   const ringB = useAnimatedStyle(() => {
     const deg = -t.value * 360 * 0.8;
     return {
-      transform: [
-        { perspective: 900 },
-        { rotateY: '68deg' },
-        { rotateZ: `${deg}deg` },
-      ],
+      transform: [{ perspective: 900 }, { rotateY: '68deg' }, { rotateZ: `${deg}deg` }],
       opacity: 0.85,
     };
   });
   const ringC = useAnimatedStyle(() => {
     const deg = t.value * 360 * 1.2;
     return {
-      transform: [
-        { perspective: 900 },
-        { rotateX: '58deg' },
-        { rotateY: '24deg' },
-        { rotateZ: `${deg}deg` },
-      ],
-      opacity: 0.7,
+      transform: [{ perspective: 900 }, { rotateX: '58deg' }, { rotateY: '24deg' }, { rotateZ: `${deg}deg` }],
+      opacity: 0.72,
     };
+  });
+  const floatStyle = useAnimatedStyle(() => {
+    if (reducedMotion) return {};
+    const dy = Math.sin(t.value * Math.PI * 2) * (size * 0.018);
+    return { transform: [{ translateY: dy }] };
   });
   const coreStyle = useAnimatedStyle(() => {
-    const pulse = 1 + Math.sin(t.value * Math.PI * 2) * 0.03;
-    return {
-      transform: [{ scale: pulse }],
-    };
+    if (reducedMotion) return {};
+    const amp = state === 'responding' ? 0.045 : state === 'thinking' ? 0.04 : 0.028;
+    const pulse = 1 + Math.sin(t.value * Math.PI * (state === 'responding' ? 4 : 2)) * amp;
+    return { transform: [{ scale: pulse }] };
   });
   const glowStyle = useAnimatedStyle(() => {
-    const pulse = 0.28 + (Math.sin(t.value * Math.PI * 2) * 0.06 + 0.06);
+    const base = state === 'listening' ? 0.36 : state === 'thinking' ? 0.34 : 0.24;
+    const pulse = base + (Math.sin(t.value * Math.PI * 2) * 0.06 + 0.06);
     return { opacity: pulse };
   });
+
+  const accentColor = state === 'listening' ? colors.chartSkyBlue : colors.primary;
 
   return (
     <Pressable
@@ -108,71 +114,95 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
       onLongPress={onLongPress}
       style={[styles.wrap, { width: size, height: size }]}
     >
-      <Animated.View style={[styles.glow, { width: size * 0.9, height: size * 0.9, borderRadius: radii.pill, backgroundColor: colors.primary }, glowStyle]} />
-
-      <Animated.View
-        style={[
-          styles.ring,
-          { width: size, height: size, borderRadius: radii.pill, borderColor: colors.primary + '66' },
-          ringA,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.ring,
-          {
-            width: size * 0.86,
-            height: size * 0.86,
-            borderRadius: radii.pill,
-            borderColor: colors.chartSkyBlue + '88',
-          },
-          ringB,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.ring,
-          {
-            width: size * 0.72,
-            height: size * 0.72,
-            borderRadius: radii.pill,
-            borderColor: colors.specularHighlight,
-          },
-          ringC,
-        ]}
-      />
-
-      <Animated.View style={[styles.orbLayer, coreStyle]}>
-        <LinearGradient
-          colors={[colors.chartSkyBlue, colors.primary, colors.onPrimaryContainer]}
-          start={{ x: 0.15, y: 0.1 }}
-          end={{ x: 0.9, y: 0.95 }}
+      <Animated.View style={[styles.wrap, { width: size, height: size }, floatStyle]}>
+        <Animated.View
           style={[
-            styles.core,
+            styles.glow,
             {
-              width: inner,
-              height: inner,
+              width: size * 0.9,
+              height: size * 0.9,
               borderRadius: radii.pill,
-              shadowColor: colors.primary,
+              backgroundColor: accentColor,
             },
+            glowStyle,
           ]}
-        >
-          <View
-            style={[styles.specular, { width: inner * 0.55, height: inner * 0.3, borderRadius: radii.pill }]}
-          />
-          <View
+        />
+
+        <Animated.View
+          style={[
+            styles.ring,
+            { width: size, height: size, borderRadius: radii.pill, borderColor: withAlpha(accentColor, 0.42) },
+            ringA,
+          ]}
+        />
+        <Animated.View
+          style={[
+            styles.ring,
+            {
+              width: size * 0.86,
+              height: size * 0.86,
+              borderRadius: radii.pill,
+              borderColor: withAlpha(colors.chartSkyBlue, 0.55),
+            },
+            ringB,
+          ]}
+        />
+        <Animated.View
+          style={[
+            styles.ring,
+            {
+              width: size * 0.72,
+              height: size * 0.72,
+              borderRadius: radii.pill,
+              borderColor: colors.specularHighlight,
+            },
+            ringC,
+          ]}
+        />
+
+        <Animated.View style={[styles.orbLayer, coreStyle]}>
+          <LinearGradient
+            colors={[colors.chartSkyBlue, accentColor, colors.onPrimaryContainer]}
+            start={{ x: 0.15, y: 0.1 }}
+            end={{ x: 0.9, y: 0.95 }}
             style={[
-              styles.rimLight,
+              styles.core,
               {
-                width: inner * 0.72,
-                height: inner * 0.72,
+                width: inner,
+                height: inner,
                 borderRadius: radii.pill,
-                borderColor: colors.specularHighlight,
+                shadowColor: accentColor,
               },
             ]}
-          />
-          <View style={[styles.equator, { width: inner * 0.92, height: inner * 0.34, borderRadius: radii.pill, borderColor: 'rgba(255,255,255,0.22)' }]} />
-        </LinearGradient>
+          >
+            <View
+              style={[
+                styles.specular,
+                {
+                  width: inner * 0.46,
+                  height: inner * 0.24,
+                  borderRadius: radii.pill,
+                  backgroundColor: colors.specularHighlight,
+                  top: inner * 0.14,
+                  left: inner * 0.18,
+                },
+              ]}
+            />
+            {!compact ? (
+              <View
+                style={[
+                  styles.caustic,
+                  {
+                    width: inner * 0.52,
+                    height: inner * 0.52,
+                    borderRadius: radii.pill,
+                    borderColor: withAlpha('#FFFFFF', 0.28),
+                  },
+                ]}
+              />
+            ) : null}
+          </LinearGradient>
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
@@ -182,7 +212,6 @@ const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
   glow: {
     position: 'absolute',
@@ -190,15 +219,8 @@ const styles = StyleSheet.create({
   ring: {
     position: 'absolute',
     borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   orbLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -206,25 +228,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.45,
     shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 10 },
   },
   specular: {
     position: 'absolute',
-    top: '14%',
-    left: '16%',
-    backgroundColor: 'rgba(255,255,255,0.32)',
     transform: [{ rotate: '-24deg' }],
   },
-  rimLight: {
+  caustic: {
     position: 'absolute',
+    bottom: 6,
+    right: 6,
     borderWidth: 1,
-    opacity: 0.35,
-  },
-  equator: {
-    position: 'absolute',
-    borderWidth: 1,
-    transform: [{ rotateX: '72deg' }],
+    borderTopColor: 'transparent',
+    borderLeftColor: 'transparent',
   },
 });

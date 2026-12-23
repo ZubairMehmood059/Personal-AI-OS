@@ -69,6 +69,7 @@ export default function AssistantScreen() {
   const [loadingThreads, setLoadingThreads] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -79,14 +80,33 @@ export default function AssistantScreen() {
   const busyRef = useRef(false);
   const previousThreadIdRef = useRef<string | null>(null);
   const previousMessageCountRef = useRef(0);
+  const respondingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (respondingTimerRef.current) clearTimeout(respondingTimerRef.current);
+    };
+  }, []);
 
   const backendMode = getSessionMode() === 'backend';
   const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId) ?? null, [threads, activeThreadId]);
   const toneOption = ASSISTANT_TONES.find((option) => option.id === assistantTone) ?? ASSISTANT_TONES[0];
   const toneShortLabel = TONE_SHORT_LABEL[toneOption.id];
-  const orbState: OrbState = sending ? 'thinking' : 'idle';
+  const orbState: OrbState = sending
+    ? 'thinking'
+    : responding
+      ? 'responding'
+      : keyboardVisible || draft.trim().length > 0
+        ? 'listening'
+        : 'idle';
   const canSend = draft.trim().length > 0 && !sending && backendMode && !!activeThreadId;
-  const orbHint = sending ? 'Waiting for backend response?' : 'Backend-connected assistant';
+  const orbHint = sending
+    ? 'Waiting for backend response...'
+    : responding
+      ? 'Response received'
+      : orbState === 'listening'
+        ? 'Listening to your prompt...'
+        : 'Backend-connected assistant';
 
   const mapMessage = (m: any): AssistantMessage => ({
     id: String(m.id),
@@ -210,6 +230,9 @@ export default function AssistantScreen() {
         const withoutTmp = prev.filter((m) => m.id !== optimistic.id);
         return [...withoutTmp, mapMessage(res.userMessage), mapMessage(res.assistantMessage)];
       });
+      setResponding(true);
+      if (respondingTimerRef.current) clearTimeout(respondingTimerRef.current);
+      respondingTimerRef.current = setTimeout(() => setResponding(false), 2200);
       await loadThreads(activeThreadId);
     } catch (e) {
       // The user message may have been saved server-side before the provider failed;

@@ -18,6 +18,7 @@ import {
   cancelAnimation,
   runOnJS,
   useDerivedValue,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSpring,
@@ -35,14 +36,28 @@ export const ORB_STATES: OrbState[] = ['idle', 'listening', 'thinking', 'respond
 /** One revolution in milliseconds, per `design.md` §2.3. */
 const STATE_DURATION: Record<OrbState, number> = {
   idle: 14_000,
-  listening: 5_200,
-  thinking: 2_600,
-  responding: 6_800,
+  listening: 5_000,
+  thinking: 2_400,
+  responding: 6_400,
+};
+
+const STATE_INTENSITY: Record<OrbState, number> = {
+  idle: 0,
+  listening: 0.45,
+  thinking: 1,
+  responding: 0.72,
 };
 
 const RING_TILTS = [-0.65, 0, 0.65];
 const RING_TEMPO = [1, 0.72, 1.36];
 const RING_DIRECTION = [1, -1, 1];
+const INTERNAL_PARTICLES = [
+  { speedX: 1, speedY: 2, phase: 0.2, radiusFactor: 0.44, size: 2.1 },
+  { speedX: -2, speedY: 1, phase: 1.4, radiusFactor: 0.38, size: 1.7 },
+  { speedX: 1, speedY: -2, phase: 2.7, radiusFactor: 0.5, size: 1.9 },
+  { speedX: -1, speedY: -1, phase: 3.9, radiusFactor: 0.32, size: 1.5 },
+  { speedX: 2, speedY: 1, phase: 5.1, radiusFactor: 0.46, size: 1.8 },
+] as const;
 
 export interface AiOrb3DProps {
   state?: OrbState;
@@ -53,11 +68,11 @@ export interface AiOrb3DProps {
 }
 
 /**
- * Skia-rendered 3D AI orb.
+ * Skia-rendered Living 3D AI Orb.
  *
- * The rings are unit circles transformed by a worklet-computed Matrix4
- * (precession × tilt × user drag), so no geometry is rebuilt per frame. All
- * animation runs on the UI thread via Reanimated shared values.
+ * Uses pre-allocated Skia paths transformed on the UI thread via Reanimated
+ * shared values (Matrix4 precession, tilt, refraction caustic, internal sparks,
+ * and state-synchronized breathing/glow) while respecting reduced-motion settings.
  */
 export function AiOrb3D({
   state = 'idle',
@@ -67,34 +82,54 @@ export function AiOrb3D({
   onLongPress,
 }: AiOrb3DProps) {
   const { colors, isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
   const center = size / 2;
   const sphereRadius = size * 0.265;
   const ringRadius = size * 0.355;
 
   const progress = useSharedValue(0);
   const breath = useSharedValue(0);
+  const stateEnergy = useSharedValue(STATE_INTENSITY[state]);
+  const isListening = useSharedValue(state === 'listening' ? 1 : 0);
+  const isResponding = useSharedValue(state === 'responding' ? 1 : 0);
   const dragYaw = useSharedValue(0);
   const dragPitch = useSharedValue(0);
   const startYaw = useSharedValue(0);
   const startPitch = useSharedValue(0);
 
   useEffect(() => {
+    stateEnergy.value = withSpring(STATE_INTENSITY[state], { damping: 16, stiffness: 160 });
+    isListening.value = withTiming(state === 'listening' ? 1 : 0, { duration: 260 });
+    isResponding.value = withTiming(state === 'responding' ? 1 : 0, { duration: 260 });
+
     cancelAnimation(progress);
+    if (reducedMotion) {
+      progress.value = 0.15;
+      return;
+    }
     progress.value = 0;
     progress.value = withRepeat(
       withTiming(1, { duration: STATE_DURATION[state], easing: Easing.linear }),
       -1,
       false,
     );
-  }, [progress, state]);
+    return () => cancelAnimation(progress);
+  }, [isListening, isResponding, progress, reducedMotion, state, stateEnergy]);
 
   useEffect(() => {
+    cancelAnimation(breath);
+    if (reducedMotion) {
+      breath.value = 0.35;
+      return;
+    }
+    breath.value = 0;
     breath.value = withRepeat(
       withTiming(1, { duration: 3_200, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
-  }, [breath]);
+    return () => cancelAnimation(breath);
+  }, [breath, reducedMotion]);
 
   const handleTap = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -143,6 +178,7 @@ export function AiOrb3D({
   const gesture = Gesture.Simultaneous(longPress, Gesture.Race(pan, tap));
 
   const ringPath = useMemo(() => Skia.Path.Circle(0, 0, ringRadius), [ringRadius]);
+  const sphereClip = useMemo(() => Skia.Path.Circle(0, 0, sphereRadius * 0.96), [sphereRadius]);
 
   const highlightPath = useMemo(() => {
     const builder = Skia.PathBuilder.Make();
@@ -153,6 +189,16 @@ export function AiOrb3D({
     );
     return builder.detach();
   }, [ringRadius]);
+
+  const refractionArcPath = useMemo(() => {
+    const builder = Skia.PathBuilder.Make();
+    builder.addArc(
+      { x: -sphereRadius * 0.72, y: -sphereRadius * 0.72, width: sphereRadius * 1.44, height: sphereRadius * 1.44 },
+      25,
+      115,
+    );
+    return builder.detach();
+  }, [sphereRadius]);
 
   const meridianPath = useMemo(() => {
     return Skia.Path.Oval({
@@ -183,11 +229,32 @@ export function AiOrb3D({
   const ring1 = useDerivedValue(() => [{ matrix: ringMatrix(1) }]);
   const ring2 = useDerivedValue(() => [{ matrix: ringMatrix(2) }]);
 
-  const sphereTransform = useDerivedValue(() => [
-    { scale: 1.02 + breath.value * 0.062 },
+  const floatGroupTransform = useDerivedValue(() => {
+    const floatY = reducedMotion ? 0 : (breath.value - 0.5) * size * 0.032;
+    return [{ translateX: center }, { translateY: center + floatY }];
+  });
+
+  const sphereTransform = useDerivedValue(() => {
+    const harmonic = isResponding.value * Math.sin(progress.value * Math.PI * 6) * 0.032;
+    const scale = 1.01 + breath.value * (0.045 + stateEnergy.value * 0.025) + harmonic;
+    return [{ scale }];
+  });
+
+  const refractionTransform = useDerivedValue(() => [
+    { rotate: progress.value * Math.PI * 2 * (1 + stateEnergy.value * 0.4) },
   ]);
 
-  const haloRadius = useDerivedValue(() => size * (0.4 + breath.value * 0.035));
+  const haloRadius = useDerivedValue(
+    () => size * (0.39 + breath.value * 0.035 + stateEnergy.value * 0.04),
+  );
+
+  const pulseRingRadius = useDerivedValue(
+    () => ringRadius * (1.06 + (breath.value * 0.16 * (0.4 + isListening.value * 0.8 + isResponding.value * 0.6))),
+  );
+
+  const pulseRingOpacity = useDerivedValue(
+    () => (isListening.value * 0.42 + isResponding.value * 0.34) * (1 - breath.value * 0.55),
+  );
 
   const rotate = useDerivedValue(() => {
     const autoYaw = Math.sin(progress.value * Math.PI * 2 * 0.22) * 0.28;
@@ -197,14 +264,21 @@ export function AiOrb3D({
     return [{ matrix: multiply4(rotateY(yaw), rotateX(pitch)) }];
   });
 
-  const accent = isDark ? colors.primary : colors.primary;
+  const accent = state === 'listening' ? colors.chartSkyBlue : colors.primary;
   const accentSoft = isDark ? colors.onPrimaryContainer : colors.primary;
-  const coreLight = isDark ? 'rgba(200, 235, 255, 0.9)' : 'rgba(255, 255, 255, 0.95)';
-  const sphereTop = isDark ? 'rgba(86, 184, 255, 0.34)' : 'rgba(140, 210, 255, 0.5)';
-  const sphereBottom = isDark ? 'rgba(4, 20, 36, 0.55)' : 'rgba(6, 55, 96, 0.28)';
-  const ringFront = isDark ? 'rgba(140, 210, 255, 0.92)' : 'rgba(10, 122, 216, 0.9)';
+  const coreLight = isDark ? 'rgba(208, 238, 255, 0.94)' : 'rgba(255, 255, 255, 0.97)';
+  const sphereTop =
+    state === 'thinking'
+      ? isDark
+        ? 'rgba(110, 198, 255, 0.44)'
+        : 'rgba(120, 200, 255, 0.58)'
+      : isDark
+        ? 'rgba(86, 184, 255, 0.36)'
+        : 'rgba(140, 210, 255, 0.52)';
+  const sphereBottom = isDark ? 'rgba(4, 20, 36, 0.6)' : 'rgba(6, 55, 96, 0.3)';
+  const ringFront = isDark ? 'rgba(148, 218, 255, 0.94)' : 'rgba(10, 122, 216, 0.92)';
   const ringBack = isDark ? 'rgba(86, 184, 255, 0.34)' : 'rgba(10, 122, 216, 0.32)';
-  const highlight = isDark ? 'rgba(200, 240, 255, 0.85)' : 'rgba(255, 255, 255, 0.95)';
+  const highlight = isDark ? 'rgba(210, 244, 255, 0.88)' : 'rgba(255, 255, 255, 0.95)';
 
   return (
     <GestureDetector gesture={gesture}>
@@ -216,22 +290,33 @@ export function AiOrb3D({
         accessibilityHint="Tap to open the assistant. Drag to rotate."
       >
         <Canvas style={{ width: size, height: size }}>
-          <Circle cx={center} cy={center} r={size * 0.48}>
+          <Circle cx={center} cy={center} r={size * 0.49}>
             <RadialGradient
               c={vec(center, center)}
-              r={size * 0.48}
-              colors={[withOpacity(accent, 0.22), withOpacity(accent, 0)]}
+              r={size * 0.49}
+              colors={[withOpacity(accent, 0.24), withOpacity(accent, 0)]}
             />
           </Circle>
           <Circle cx={center} cy={center} r={haloRadius}>
             <RadialGradient
               c={vec(center, center)}
-              r={size * 0.42}
-              colors={[withOpacity(accent, 0.28), withOpacity(accent, 0)]}
+              r={size * 0.44}
+              colors={[withOpacity(accent, 0.32), withOpacity(accent, 0)]}
             />
           </Circle>
 
-          <Group transform={[{ translateX: center }, { translateY: center }]}>
+          <Group transform={floatGroupTransform}>
+            {/* Listening / Responding ambient pulse wave */}
+            <Circle
+              cx={0}
+              cy={0}
+              r={pulseRingRadius}
+              style="stroke"
+              strokeWidth={1.4}
+              color={accent}
+              opacity={pulseRingOpacity}
+            />
+
             <Group transform={rotate}>
               <Group transform={ring2}>
                 <Path path={ringPath} style="stroke" strokeWidth={1} color={ringBack} />
@@ -255,7 +340,7 @@ export function AiOrb3D({
                     colors={[withOpacity(accentSoft, 0.08), ringFront, withOpacity(accent, 0.1)]}
                   />
                 </Path>
-                {!compact
+                {!compact && !reducedMotion
                   ? [0, 1, 2, 3, 4, 5].map((index) => (
                       <OrbMote
                         key={index}
@@ -278,13 +363,38 @@ export function AiOrb3D({
                   positions={[0, 0.42, 1]}
                 />
               </Circle>
+
+              {/* Clipped internal glass refraction & particles */}
+              <Group clip={sphereClip}>
+                <Group transform={refractionTransform}>
+                  <Path
+                    path={refractionArcPath}
+                    style="stroke"
+                    strokeWidth={2.2}
+                    strokeCap="round"
+                    color={withOpacity(highlight, isDark ? 0.32 : 0.42)}
+                  />
+                </Group>
+                {!compact && !reducedMotion
+                  ? INTERNAL_PARTICLES.map((particle, idx) => (
+                      <InternalSpark
+                        key={idx}
+                        particle={particle}
+                        sphereRadius={sphereRadius}
+                        progress={progress}
+                        color={highlight}
+                      />
+                    ))
+                  : null}
+              </Group>
+
               <Circle
                 cx={0}
                 cy={0}
                 r={sphereRadius}
                 style="stroke"
-                strokeWidth={1}
-                color={withOpacity(accent, 0.55)}
+                strokeWidth={1.1}
+                color={withOpacity(accent, 0.6)}
               />
               <Group transform={rotate}>
                 <Path
@@ -294,7 +404,7 @@ export function AiOrb3D({
                   color={withOpacity(accent, 0.4)}
                 />
               </Group>
-              <Path path={specularArc(sphereRadius)} style="stroke" strokeWidth={1.4} strokeCap="round">
+              <Path path={specularArc(sphereRadius)} style="stroke" strokeWidth={1.5} strokeCap="round">
                 <LinearGradient
                   start={vec(-sphereRadius, -sphereRadius)}
                   end={vec(sphereRadius, sphereRadius * 0.2)}
@@ -307,6 +417,29 @@ export function AiOrb3D({
       </View>
     </GestureDetector>
   );
+}
+
+function InternalSpark({
+  particle,
+  sphereRadius,
+  progress,
+  color,
+}: {
+  particle: (typeof INTERNAL_PARTICLES)[number];
+  sphereRadius: number;
+  progress: { value: number };
+  color: string;
+}) {
+  const cx = useDerivedValue(
+    () => Math.cos(progress.value * Math.PI * 2 * particle.speedX + particle.phase) * sphereRadius * particle.radiusFactor,
+  );
+  const cy = useDerivedValue(
+    () => Math.sin(progress.value * Math.PI * 2 * particle.speedY + particle.phase) * sphereRadius * particle.radiusFactor,
+  );
+  const opacity = useDerivedValue(
+    () => 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(progress.value * Math.PI * 2 + particle.phase)),
+  );
+  return <Circle cx={cx} cy={cy} r={particle.size} color={color} opacity={opacity} />;
 }
 
 function OrbMote({
