@@ -1,6 +1,9 @@
 package com.personalaios.workspace;
 
+import com.personalaios.auth.AuthThrottleService;
 import com.personalaios.auth.CurrentUser;
+import com.personalaios.common.ApiException;
+import com.personalaios.config.AppProperties;
 import com.personalaios.workspace.WorkspaceDtos.*;
 import jakarta.validation.Valid;
 import org.springframework.core.io.InputStreamResource;
@@ -11,6 +14,7 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,14 +22,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
+@Validated
 @RestController
 @RequestMapping("/api/v1/workspace")
 public class WorkspaceController {
 
     private final WorkspaceService service;
+    private final AuthThrottleService throttle;
+    private final AppProperties props;
 
-    public WorkspaceController(WorkspaceService service) {
+    public WorkspaceController(WorkspaceService service, AuthThrottleService throttle, AppProperties props) {
         this.service = service;
+        this.throttle = throttle;
+        this.props = props;
     }
 
     @GetMapping
@@ -67,9 +76,17 @@ public class WorkspaceController {
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentResponse uploadDocument(@AuthenticationPrincipal CurrentUser u,
                                            @RequestPart("file") MultipartFile file,
-                                           @RequestParam(required = false) String title,
-                                           @RequestParam(required = false) String category,
-                                           @RequestParam(required = false) String folderId) {
+                                           @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 240) String title,
+                                           @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 30) String category,
+                                           @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 64) String folderId) {
+        if (props.authRateLimitEnabled()) {
+            var d = throttle.check("workspace-upload-user", u.id().toString(), 60, Math.max(60, props.authRateLimitWindowSeconds()));
+            if (!d.allowed()) {
+                ApiException ex = new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many requests. Please try again later.");
+                ex.setRetryAfterSeconds(d.retryAfterSeconds());
+                throw ex;
+            }
+        }
         return service.uploadDocument(u.id(), file, title, category, folderId);
     }
 

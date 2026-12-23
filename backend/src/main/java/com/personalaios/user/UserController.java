@@ -4,7 +4,10 @@ import com.personalaios.auth.CurrentUser;
 import com.personalaios.auth.dto.AuthDtos.AuthUserResponse;
 import com.personalaios.common.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,7 +22,13 @@ public class UserController {
 
     public record UpdateProfileRequest(@NotBlank @Size(max=200) String fullName) {}
     public record UserSettingsResponse(String assistantTone, boolean assistantAutoConfirmLowRisk, String themeMode, int glassIntensity, boolean onboardingCompleted, String selectedPillars) {}
-    public record UpdateSettingsRequest(String assistantTone, Boolean assistantAutoConfirmLowRisk, String themeMode, Integer glassIntensity, Boolean onboardingCompleted, String selectedPillars) {}
+    public record UpdateSettingsRequest(
+            @Size(max = 30) @Pattern(regexp = "^(?i)(concise|balanced|detailed)$") String assistantTone,
+            Boolean assistantAutoConfirmLowRisk,
+            @Size(max = 20) @Pattern(regexp = "^(?i)(system|light|dark)$") String themeMode,
+            @Min(0) @Max(100) Integer glassIntensity,
+            Boolean onboardingCompleted,
+            @Size(max = 200) @Pattern(regexp = "^[A-Za-z0-9,_-]*$") String selectedPillars) {}
 
     @GetMapping("/me")
     public AuthUserResponse me(@AuthenticationPrincipal CurrentUser currentUser) {
@@ -42,7 +51,7 @@ public class UserController {
     }
 
     @PutMapping("/me/settings")
-    public UserSettingsResponse updateSettings(@AuthenticationPrincipal CurrentUser currentUser, @RequestBody UpdateSettingsRequest req) {
+    public UserSettingsResponse updateSettings(@AuthenticationPrincipal CurrentUser currentUser, @Valid @RequestBody UpdateSettingsRequest req) {
         User user = users.findById(currentUser.id()).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
         UserSettings s = settings.findById(currentUser.id()).orElseGet(() -> { UserSettings ns = new UserSettings(); ns.setUser(user); return ns; });
         if (req.assistantTone() != null) s.setAssistantTone(req.assistantTone());

@@ -22,7 +22,7 @@ public class AuthController {
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request, HttpServletRequest http) { return authService.refresh(request, clientIp(http)); }
 
     @PostMapping("/logout")
-    public MessageResponse logout(@RequestBody(required = false) RefreshRequest request) {
+    public MessageResponse logout(@Valid @RequestBody(required = false) RefreshRequest request) {
         authService.logout(request == null ? null : request.refreshToken());
         return new MessageResponse("Logged out.");
     }

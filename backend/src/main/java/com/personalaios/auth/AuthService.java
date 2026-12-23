@@ -25,6 +25,9 @@ public class AuthService {
     private static final String RATE_LIMITED_CODE = "RATE_LIMITED";
     private static final String GENERIC_RESET_MSG = "If an account exists for that email, password reset instructions will be sent.";
     private static final String GENERIC_VERIFY_MSG = "If an account exists for that email, verification instructions will be sent.";
+    // Dummy bcrypt hash used to equalize login timing when the account does not exist.
+    private static final String DUMMY_PASSWORD_HASH = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12)
+            .encode("personal-ai-os-dummy-password");
 
     private final UserRepository users;
     private final UserSettingsRepository settingsRepo;
@@ -99,7 +102,9 @@ public class AuthService {
         }
 
         User user = users.findByEmailIgnoreCase(email).orElse(null);
-        if (user == null || user.getPasswordHash() == null || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+        String passwordHash = (user == null || user.getPasswordHash() == null) ? DUMMY_PASSWORD_HASH : user.getPasswordHash();
+        boolean passwordMatches = passwordEncoder.matches(req.password(), passwordHash);
+        if (user == null || user.getPasswordHash() == null || !passwordMatches) {
             loginGuard.recordFailure(subjectHash, props.authLoginMaxFailures(), props.authLoginFailureWindowSeconds(), props.authLoginLockSeconds());
             loginGuard.recordFailure(ipSubjectHash, props.authLoginMaxFailures(), props.authLoginFailureWindowSeconds(), props.authLoginLockSeconds());
             throw new ApiException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS_CODE, INVALID_CREDENTIALS_MSG);

@@ -56,6 +56,7 @@ public class SecurityConfig {
                             "/api/v1/auth/register",
                             "/api/v1/auth/login",
                             "/api/v1/auth/refresh",
+                            "/api/v1/auth/logout",
                             "/api/v1/auth/forgot-password",
                             "/api/v1/auth/reset-password",
                             "/api/v1/auth/google",
@@ -69,7 +70,8 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        // Strength 12 balances security and latency for interactive auth.
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean
@@ -84,9 +86,10 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         config.setExposedHeaders(List.of("Content-Disposition", "Retry-After"));
-        config.setAllowCredentials(true);
+        // Bearer-token auth only; cookies are not used.
+        config.setAllowCredentials(false);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

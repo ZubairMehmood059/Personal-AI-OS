@@ -119,9 +119,8 @@ public class ProductionStartupValidator {
                 throw new IllegalStateException("ALLOWED_ORIGINS must contain explicit origins");
             }
             String o = origin.trim();
-            boolean local = o.startsWith("http://localhost") || o.startsWith("http://127.0.0.1") || o.startsWith("http://10.0.2.2");
-            if (prod && o.startsWith("http://") && !local) {
-                throw new IllegalStateException("ALLOWED_ORIGINS must use HTTPS in production (except explicit local dev origins)");
+            if (prod && o.startsWith("http://")) {
+                throw new IllegalStateException("ALLOWED_ORIGINS must use HTTPS in production");
             }
         }
     }
