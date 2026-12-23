@@ -11,16 +11,17 @@ export const spacing = {
   xxxl: 40,
 } as const;
 
+/**
+ * Radius scale — six intentional steps shared by cards, buttons, inputs,
+ * sheets, navigation and glass surfaces. Use `pill` for circles and capsules.
+ */
 export const radii = {
-  extraSmall: 10,
+  extraSmall: 8,
   small: 14,
   medium: 20,
-  card: 22,
   large: 24,
   extraLarge: 32,
   pill: 999,
-  orb: 26,
-  nav: 32,
 } as const;
 
 export const layout = {

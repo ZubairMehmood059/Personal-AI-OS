@@ -32,7 +32,7 @@ import {
   getWorkspaceCounts,
   useWorkspaceStore,
 } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type IconComponent = React.ComponentType<{
@@ -285,7 +285,7 @@ export default function ModulesScreen() {
             >
               <LiquidGlassCard
                 padding={spacing.md}
-                radius={20}
+                radius={radii.medium}
                 onPress={() => router.push(module.route)}
                 accessibilityLabel={`Open ${module.fullName}, ${snapshot.metric}`}
                 style={styles.tileCard}
@@ -369,8 +369,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
   },
 
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   featuredIcon: {
     width: 54,
     height: 54,
-    borderRadius: 18,
+    borderRadius: radii.medium,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -394,22 +394,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   moduleCode: {
-    fontFamily: fontFamily.monoSemibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.4,
   },
   featuredMetric: {
     fontFamily: fontFamily.semibold,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0.1,
     marginTop: 2,
   },
   featuredChevron: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -439,18 +439,18 @@ const styles = StyleSheet.create({
   tileIcon: {
     width: 38,
     height: 38,
-    borderRadius: 13,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tileCopy: { gap: 4, minHeight: 74, flexGrow: 1 },
-  tileDescription: { minHeight: 54, lineHeight: 18 },
+  tileDescription: { minHeight: 54 },
   tileMetricBlock: { gap: 2, minHeight: 52, justifyContent: 'flex-end' },
   tileMetric: {
     fontFamily: fontFamily.semibold,
-    fontSize: 18,
-    lineHeight: 23,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
     letterSpacing: -0.25,
   },
   tileFooter: {
@@ -469,6 +469,5 @@ const styles = StyleSheet.create({
   },
   footnote: {
     textAlign: 'center',
-    lineHeight: 17,
   },
 });

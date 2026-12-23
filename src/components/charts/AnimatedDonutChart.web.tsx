@@ -1,7 +1,7 @@
 ﻿import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type } from '@/theme';
+import { radii, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface DonutSlice {
@@ -45,8 +45,8 @@ export function AnimatedDonutChart({
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.ring, { width: size, height: size, borderRadius: size / 2, borderColor: colors.borderSubtle }]}>
-        <View style={[styles.inner, { width: size * 0.62, height: size * 0.62, borderRadius: size, backgroundColor: colors.surface }]}>
+      <View style={[styles.ring, { width: size, height: size, borderRadius: radii.pill, borderColor: colors.borderSubtle }]}>
+        <View style={[styles.inner, { width: size * 0.62, height: size * 0.62, borderRadius: radii.pill, backgroundColor: colors.surface }]}>
           <Text style={[type.headlineMedium, { color: colors.onSurface }]}>{active ? `${active.pct}%` : (centerValue ?? '')}</Text>
           <Text style={[type.labelSmall, { color: colors.mutedText }]}>{active ? active.label : (centerLabel ?? '')}</Text>
         </View>
@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
   inner: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   legend: { alignSelf: 'stretch', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  dot: { width: 10, height: 10, borderRadius: radii.pill },
 });

@@ -41,7 +41,7 @@ export function LiquidGlassCard({
   style,
   contentStyle,
   padding = spacing.md,
-  radius = radii.card,
+  radius = radii.large,
   elevated = false,
   onPress,
   onLongPress,
@@ -164,6 +164,6 @@ const styles = StyleSheet.create({
     right: 18,
     height: StyleSheet.hairlineWidth * 2,
     opacity: 0.5,
-    borderRadius: 2,
+    borderRadius: radii.pill,
   },
 });

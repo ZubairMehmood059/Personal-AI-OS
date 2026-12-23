@@ -1,7 +1,7 @@
 ﻿import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { type } from '@/theme';
+import { radii, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface ForecastPoint {
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   plot: { flexDirection: 'row', alignItems: 'flex-end', paddingTop: PADDING.top, paddingBottom: PADDING.bottom },
   col: { alignItems: 'center', justifyContent: 'flex-end' },
   barArea: { flex: 1, width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 3 },
-  actual: { width: 8, borderRadius: 4 },
-  projected: { width: 8, borderRadius: 4, borderWidth: 1.5, backgroundColor: 'transparent' },
+  actual: { width: 8, borderRadius: radii.pill },
+  projected: { width: 8, borderRadius: radii.pill, borderWidth: 1.5, backgroundColor: 'transparent' },
   meta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
 });

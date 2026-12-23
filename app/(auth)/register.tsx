@@ -265,6 +265,5 @@ const styles = StyleSheet.create({
   },
   errorText: {
     flex: 1,
-    lineHeight: 18,
   },
 });

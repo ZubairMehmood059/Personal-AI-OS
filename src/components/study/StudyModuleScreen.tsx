@@ -13,7 +13,7 @@ import { getSessionMode } from '@/services/session';
 import { refreshBackendWorkspace } from '@/repositories/sync-engine';
 import { useSyncStore } from '@/state/sync-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'overview' | 'courses' | 'tasks' | 'planner';
@@ -369,7 +369,7 @@ export function StudyModuleScreen() {
                         {a.checklist.map((item) => (
                           <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} accessibilityLabel={item.label} onPress={() => toggleAssignmentChecklist(a.id, item.id)} style={styles.checkRow}>
                             <View style={[styles.checkBox, { borderColor: item.done ? colors.success : colors.borderSubtle, backgroundColor: item.done ? withAlpha(colors.success, 0.18) : 'transparent' }]}>
-                              {item.done ? <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>âœ“</Text> : null}
+                              {item.done ? <Text style={{ color: colors.success, fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs }}>âœ“</Text> : null}
                             </View>
                             <Text style={[type.bodyMedium, { color: colors.onSurface, textDecorationLine: item.done ? 'line-through' : 'none', opacity: item.done ? 0.65 : 1, flex: 1 }]}>{item.label}</Text>
                           </Pressable>
@@ -485,7 +485,7 @@ export function StudyModuleScreen() {
       <Modal visible={!!confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(null)}>
         <View style={styles.modalRoot}>
           <Pressable style={styles.backdrop} onPress={() => setConfirmDelete(null)} />
-          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
@@ -511,7 +511,7 @@ function FormSheet({ visible, title, onClose, onSave, saveLabel, children }: { v
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
             <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>{title}</Text>
@@ -532,24 +532,24 @@ function FormSheet({ visible, title, onClose, onSave, saveLabel, children }: { v
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  eyebrow: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 15, letterSpacing: 1.1 },
+  eyebrow: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, letterSpacing: 1.1 },
   section: { gap: spacing.md },
   gpaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   examRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  days: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26 },
+  days: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xl, lineHeight: lineHeights.xl },
   courseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   courseActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 0, marginTop: spacing.xs, marginRight: -4 },
-  courseIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  courseIcon: { width: 34, height: 34, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   assignmentHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  timer: { fontFamily: fontFamily.bold, fontSize: 48, lineHeight: 56, letterSpacing: 1 },
+  checkBox: { width: 22, height: 22, borderRadius: radii.extraSmall, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  timer: { fontFamily: fontFamily.semibold, fontSize: fontSizes.timer, lineHeight: lineHeights.timer, letterSpacing: 1 },
   blockRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { maxHeight: '88%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: spacing.lg },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
+  sheet: { maxHeight: '88%', paddingBottom: spacing.lg },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: radii.pill, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },

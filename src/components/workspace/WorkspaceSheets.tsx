@@ -55,7 +55,7 @@ import type {
   WorkspaceDocumentInput,
   WorkspaceDocumentPatch,
 } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 import { uploadWorkspaceDocument, downloadWorkspaceDocument } from '@/api/workspace';
 import { isBackendSyncEnabled } from '@/repositories/sync-engine';
@@ -1089,14 +1089,14 @@ const styles = StyleSheet.create({
   panelLimit: { width: '100%', maxWidth: 430 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sheetHeaderCopy: { flex: 1, gap: 2, minWidth: 0 },
-  headerIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 13, letterSpacing: 1.3 },
+  headerIcon: { width: 42, height: 42, borderRadius: radii.small, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, letterSpacing: 1.3 },
   sheetScroll: { marginTop: spacing.sm },
   sheetScrollContent: { gap: spacing.sm, paddingBottom: spacing.xs },
   sheetFooter: { marginTop: spacing.sm },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   footerButton: { flex: 1 },
-  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 14, letterSpacing: 1.1, marginTop: spacing.xxs },
+  sectionLabel: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, letterSpacing: 1.1, marginTop: spacing.xxs },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, borderWidth: 1, borderRadius: radii.medium, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   messageText: { flex: 1 },
@@ -1104,13 +1104,13 @@ const styles = StyleSheet.create({
   scopeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   scopeText: { flex: 1 },
   pickedCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radii.medium, padding: spacing.sm },
-  pickedIcon: { width: 36, height: 36, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pickedIcon: { width: 36, height: 36, borderRadius: radii.small, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pickedCopy: { flex: 1, gap: 2, minWidth: 0 },
   newFolderBlock: { gap: spacing.xs },
   progressCard: { borderWidth: 1, borderRadius: radii.medium, padding: spacing.sm, gap: spacing.xs },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  progressTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 999 },
+  progressTrack: { height: 8, borderRadius: radii.pill, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: radii.pill },
   previewTopRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   favoriteToggle: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 5, marginLeft: 'auto' },
   metaBox: { borderWidth: 1, borderRadius: radii.medium, paddingHorizontal: spacing.md },

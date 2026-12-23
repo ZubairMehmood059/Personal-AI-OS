@@ -19,7 +19,7 @@ import {
   LiquidGlassCard,
 } from '@/components/glass';
 import { AiOrb3D } from '@/components/orb/AiOrb3D';
-import { fontFamily, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const PILLARS = [
@@ -106,8 +106,8 @@ export default function WelcomeScreen() {
                     styles.pillarLabel,
                     {
                       color: colors.onSurface,
-                      fontSize: compact ? 12 : 13,
-                      lineHeight: compact ? 16 : 18,
+                      fontSize: fontSizes.xs,
+                      lineHeight: lineHeights.xs,
                     },
                   ]}
                   numberOfLines={1}
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   },
   versionText: {
     fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.3,
   },
   hero: {
@@ -187,12 +187,10 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center',
     letterSpacing: -0.5,
-    lineHeight: 40,
   },
   subtitle: {
     textAlign: 'center',
     maxWidth: 342,
-    lineHeight: 22,
     paddingHorizontal: spacing.xs,
   },
   pillarCard: {
@@ -214,7 +212,6 @@ const styles = StyleSheet.create({
   pillarCaption: {
     alignSelf: 'stretch',
     textAlign: 'center',
-    lineHeight: 17,
   },
   actions: {
     gap: spacing.sm,

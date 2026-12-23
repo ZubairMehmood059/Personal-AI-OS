@@ -22,7 +22,7 @@ import { getSessionMode } from '@/services/session';
 import { refreshBackendWorkspace } from '@/repositories/sync-engine';
 import { useSyncStore } from '@/state/sync-store';
 import { useWorkspaceStore, type SimpleListName } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'tasks' | 'calendar' | 'routines' | 'notes';
@@ -539,7 +539,7 @@ export function ProductivityModuleScreen() {
       <Modal visible={!!confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(null)}>
         <View style={styles.modalRoot}>
           <Pressable style={styles.backdrop} onPress={() => setConfirmDelete(null)} />
-          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
@@ -565,11 +565,11 @@ function SwipeTaskRow({ children, onComplete, onDelete, completed }: { children:
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View style={{ position:'relative' }}>
-      <View style={{ position:'absolute', left:0, top:0, bottom:0, width:96, justifyContent:'center', alignItems:'center', borderRadius: 20, backgroundColor: 'rgba(46,204,113,0.12)' }}>
-        <Text style={{ color: colors.success, fontSize: 12, fontFamily: fontFamily.medium }}>{completed ? 'Undo' : 'Done'}</Text>
+      <View style={{ position:'absolute', left:0, top:0, bottom:0, width:96, justifyContent:'center', alignItems:'center', borderRadius: radii.medium, backgroundColor: 'rgba(46,204,113,0.12)' }}>
+        <Text style={{ color: colors.success, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, fontFamily: fontFamily.medium }}>{completed ? 'Undo' : 'Done'}</Text>
       </View>
-      <View style={{ position:'absolute', right:0, top:0, bottom:0, width:96, justifyContent:'center', alignItems:'center', borderRadius: 20, backgroundColor: 'rgba(232,93,93,0.12)' }}>
-        <Text style={{ color: colors.error, fontSize: 12, fontFamily: fontFamily.medium }}>Delete</Text>
+      <View style={{ position:'absolute', right:0, top:0, bottom:0, width:96, justifyContent:'center', alignItems:'center', borderRadius: radii.medium, backgroundColor: 'rgba(232,93,93,0.12)' }}>
+        <Text style={{ color: colors.error, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, fontFamily: fontFamily.medium }}>Delete</Text>
       </View>
       <GestureDetector gesture={pan}><Animated.View style={style}>{children}</Animated.View></GestureDetector>
     </View>
@@ -583,7 +583,7 @@ function FormSheet({ visible, title, onClose, onSave, saveLabel, children }: { v
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
             <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>{title}</Text>
@@ -604,7 +604,7 @@ function FormSheet({ visible, title, onClose, onSave, saveLabel, children }: { v
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  eyebrow: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 15, letterSpacing: 1.1 },
+  eyebrow: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, letterSpacing: 1.1 },
   section: { gap: spacing.md },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   filterRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: 2 },
@@ -630,20 +630,20 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   calHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   weekRow: { flexDirection: 'row', marginBottom: spacing.xs },
-  weekday: { flex: 1, textAlign: 'center', fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 16 },
+  weekday: { flex: 1, textAlign: 'center', fontFamily: fontFamily.medium, fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dayCell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 6 },
-  dayBubble: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  dayNum: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18 },
-  dot: { width: 4, height: 4, borderRadius: 2, marginTop: 4 },
+  dayBubble: { width: 34, height: 34, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  dayNum: { fontFamily: fontFamily.medium, fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
+  dot: { width: 4, height: 4, borderRadius: radii.pill, marginTop: 4 },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.small, borderWidth: 1 },
-  eventDot: { width: 8, height: 8, borderRadius: 4 },
-  routineIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  eventDot: { width: 8, height: 8, borderRadius: radii.pill },
+  routineIcon: { width: 34, height: 34, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   simpleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { maxHeight: '88%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: spacing.lg },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
+  sheet: { maxHeight: '88%', paddingBottom: spacing.lg },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: radii.pill, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },

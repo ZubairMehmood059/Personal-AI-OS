@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { AlertCircle } from 'lucide-react-native';
 
 import { getSessionMode } from '@/services/session';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 interface SocialAuthButtonsProps {
@@ -85,7 +85,7 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
           accessibilityRole="alert"
         >
           <AlertCircle size={16} color={colors.warning} strokeWidth={2} />
-          <Text style={[type.bodySmall, { color: colors.onSurface, flex: 1, lineHeight: 18 }]}>{notice}</Text>
+          <Text style={[type.bodySmall, { color: colors.onSurface, flex: 1 }]}>{notice}</Text>
         </View>
       ) : null}
     </View>
@@ -126,8 +126,8 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontFamily: fontFamily.medium,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: fontSizes.md,
+    lineHeight: lineHeights.md,
   },
   previewLabel: {
     textAlign: 'center',

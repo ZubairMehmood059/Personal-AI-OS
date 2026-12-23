@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { fetchBackendHealth } from './src/api/health';
+import { fontFamily, fontSizes, lineHeights, radii } from './src/theme';
 
 const queryClient = new QueryClient();
 
@@ -55,24 +56,31 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontFamily: fontFamily.semibold,
+    fontSize: fontSizes.xxl,
+    lineHeight: lineHeights.xxl,
     color: '#0D1D2C',
     marginBottom: 6,
   },
   subtitle: {
-    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     color: '#3E566E',
     marginBottom: 20,
   },
   success: {
-    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     color: '#14765F',
     textAlign: 'center',
     marginBottom: 16,
   },
   error: {
-    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     color: '#BA3840',
     textAlign: 'center',
     marginBottom: 16,
@@ -81,10 +89,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A7AD8',
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: radii.small,
   },
   buttonText: {
+    fontFamily: fontFamily.semibold,
+    fontSize: fontSizes.md,
+    lineHeight: lineHeights.md,
     color: '#FFFFFF',
-    fontWeight: '600',
   },
 });

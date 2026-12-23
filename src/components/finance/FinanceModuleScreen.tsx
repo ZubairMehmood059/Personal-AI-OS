@@ -55,7 +55,7 @@ import { getSessionMode } from '@/services/session';
 import { refreshBackendWorkspace } from '@/repositories/sync-engine';
 import { useSyncStore } from '@/state/sync-store';
 import { getFinanceTotals, useWorkspaceStore } from '@/state/workspace-store';
-import { fontFamily, layout, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, layout, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type FinanceTab = 'overview' | 'history' | 'budgets' | 'reports';
@@ -845,7 +845,7 @@ export function FinanceModuleScreen() {
       <Modal visible={!!confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(null)}>
         <View style={styles.modalRoot}>
           <Pressable style={styles.backdrop} onPress={() => setConfirmDelete(null)} />
-          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28 }]}>
+          <View style={[styles.sheet, { borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge }]}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
@@ -916,7 +916,7 @@ function FormSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <View style={[styles.sheet, { borderColor: glass.border, backgroundColor: colors.surface, borderWidth: 1, borderTopLeftRadius: radii.extraLarge, borderTopRightRadius: radii.extraLarge, paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
             <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>{title}</Text>
@@ -938,11 +938,11 @@ function FormSheet({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headerCopy: { flex: 1 },
-  eyebrow: { fontFamily: fontFamily.semibold, fontSize: 11.5, lineHeight: 15, letterSpacing: 1.1 },
+  eyebrow: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs, letterSpacing: 1.1 },
   section: { gap: spacing.md },
   balanceTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  balanceValue: { fontFamily: fontFamily.semibold, fontSize: 34, lineHeight: 42, marginTop: 4 },
-  balanceIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  balanceValue: { fontFamily: fontFamily.semibold, fontSize: fontSizes.hero, lineHeight: lineHeights.hero, marginTop: 4 },
+  balanceIcon: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   balanceMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.md },
   metaPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardRow: { flexDirection: 'row', gap: spacing.sm },
@@ -951,28 +951,28 @@ const styles = StyleSheet.create({
   halfCardStacked: { width: '100%' },
   accountTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   accountActions: { flexDirection: 'row', alignItems: 'center', marginRight: -4 },
-  accountValue: { fontFamily: fontFamily.semibold, fontSize: 24, lineHeight: 30, marginTop: 2, marginBottom: 2 },
+  accountValue: { fontFamily: fontFamily.semibold, fontSize: fontSizes.xxl, lineHeight: lineHeights.xxl, marginTop: 2, marginBottom: 2 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   syncRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   donutWrap: { alignItems: 'center', marginVertical: spacing.sm },
   legendWrap: { gap: spacing.xs, marginTop: spacing.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendDot: { width: 10, height: 10, borderRadius: radii.pill },
   filterRow: { gap: spacing.sm, paddingVertical: 2 },
   activeFilter: { marginTop: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   txRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4 },
   txRight: { alignItems: 'flex-end', gap: 4 },
-  txAmount: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20 },
+  txAmount: { fontFamily: fontFamily.semibold, fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
   txActions: { flexDirection: 'row', alignItems: 'center', gap: 0 },
   budgetRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   budgetMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.xs },
   goalBlock: { gap: spacing.sm },
   reportRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  reportAmount: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, minWidth: 72, textAlign: 'right' },
+  reportAmount: { fontFamily: fontFamily.medium, fontSize: fontSizes.sm, lineHeight: lineHeights.sm, minWidth: 72, textAlign: 'right' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { maxHeight: '88%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: spacing.lg },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
+  sheet: { maxHeight: '88%', paddingBottom: spacing.lg },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: radii.pill, backgroundColor: 'rgba(128,128,128,0.35)', marginTop: spacing.sm, marginBottom: spacing.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },

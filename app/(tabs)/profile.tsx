@@ -36,7 +36,7 @@ import {
   useOnboardingStore,
 } from '@/state/onboarding-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
-import { fontFamily, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const THEME_OPTIONS = [
@@ -183,7 +183,7 @@ export default function ProfileScreen() {
 
       <LiquidGlassCard padding={spacing.lg} style={styles.section}>
         <Text style={[type.titleLarge, { color: colors.onSurface }]}>Appearance</Text>
-        <Text style={[type.bodySmall, styles.appearanceCopy, { color: colors.mutedText }]}>
+        <Text style={[type.bodySmall, { color: colors.mutedText }]}>
           Translucent Liquid Glass adapts seamlessly between light blue frost and deep midnight
           sapphire modes.
         </Text>
@@ -321,8 +321,8 @@ const styles = StyleSheet.create({
   header: { gap: 4, marginTop: spacing.xs },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
   },
   notice: {
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radii.small,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs + 2,
   },
@@ -338,14 +338,13 @@ const styles = StyleSheet.create({
   avatar: {
     width: 58,
     height: 58,
-    borderRadius: 19,
+    borderRadius: radii.medium,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   identityCopy: { flex: 1, gap: 2 },
   section: { gap: spacing.sm },
-  appearanceCopy: { lineHeight: 19 },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -353,7 +352,7 @@ const styles = StyleSheet.create({
     minHeight: 62,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: 13,
+    borderRadius: radii.small,
   },
   settingIcon: {
     width: 28,

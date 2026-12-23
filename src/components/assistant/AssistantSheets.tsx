@@ -43,7 +43,7 @@ import {
   type AssistantToneId,
 } from '@/state/onboarding-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /* ------------------------------------------------------------------------- */
@@ -747,15 +747,15 @@ const styles = StyleSheet.create({
   headerIcon: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.3,
   },
   drawerAction: {
@@ -792,12 +792,12 @@ const styles = StyleSheet.create({
   activeDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: radii.pill,
   },
   deleteButton: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -828,7 +828,7 @@ const styles = StyleSheet.create({
   docIcon: {
     width: 36,
     height: 36,
-    borderRadius: 13,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -872,7 +872,6 @@ const styles = StyleSheet.create({
   voiceHint: {
     textAlign: 'center',
     maxWidth: 320,
-    lineHeight: 18,
   },
   transcriptCard: {
     flexDirection: 'row',
@@ -905,8 +904,8 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.1,
     marginTop: spacing.xs,
   },
@@ -930,7 +929,7 @@ const styles = StyleSheet.create({
   radioOuter: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radii.pill,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -950,7 +949,7 @@ const styles = StyleSheet.create({
   switchTrack: {
     width: 46,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radii.pill,
     borderWidth: 1,
     padding: 3,
     justifyContent: 'center',
@@ -958,7 +957,7 @@ const styles = StyleSheet.create({
   switchThumb: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     backgroundColor: '#FFFFFF',
     shadowColor: '#000000',
     shadowOpacity: 0.25,

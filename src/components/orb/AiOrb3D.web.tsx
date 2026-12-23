@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { radii } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'responding';
@@ -107,12 +108,12 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
       onLongPress={onLongPress}
       style={[styles.wrap, { width: size, height: size }]}
     >
-      <Animated.View style={[styles.glow, { width: size * 0.9, height: size * 0.9, borderRadius: size / 2, backgroundColor: colors.primary }, glowStyle]} />
+      <Animated.View style={[styles.glow, { width: size * 0.9, height: size * 0.9, borderRadius: radii.pill, backgroundColor: colors.primary }, glowStyle]} />
 
       <Animated.View
         style={[
           styles.ring,
-          { width: size, height: size, borderRadius: size / 2, borderColor: colors.primary + '66' },
+          { width: size, height: size, borderRadius: radii.pill, borderColor: colors.primary + '66' },
           ringA,
         ]}
       />
@@ -122,7 +123,7 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
           {
             width: size * 0.86,
             height: size * 0.86,
-            borderRadius: (size * 0.86) / 2,
+            borderRadius: radii.pill,
             borderColor: colors.chartSkyBlue + '88',
           },
           ringB,
@@ -134,7 +135,7 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
           {
             width: size * 0.72,
             height: size * 0.72,
-            borderRadius: (size * 0.72) / 2,
+            borderRadius: radii.pill,
             borderColor: colors.specularHighlight,
           },
           ringC,
@@ -151,13 +152,13 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
             {
               width: inner,
               height: inner,
-              borderRadius: inner / 2,
+              borderRadius: radii.pill,
               shadowColor: colors.primary,
             },
           ]}
         >
           <View
-            style={[styles.specular, { width: inner * 0.55, height: inner * 0.3, borderRadius: inner }]}
+            style={[styles.specular, { width: inner * 0.55, height: inner * 0.3, borderRadius: radii.pill }]}
           />
           <View
             style={[
@@ -165,12 +166,12 @@ export function AiOrb3D({ state = 'idle', onTap, onLongPress, size = 220 }: AiOr
               {
                 width: inner * 0.72,
                 height: inner * 0.72,
-                borderRadius: inner,
+                borderRadius: radii.pill,
                 borderColor: colors.specularHighlight,
               },
             ]}
           />
-          <View style={[styles.equator, { width: inner * 0.92, height: inner * 0.34, borderRadius: inner, borderColor: 'rgba(255,255,255,0.22)' }]} />
+          <View style={[styles.equator, { width: inner * 0.92, height: inner * 0.34, borderRadius: radii.pill, borderColor: 'rgba(255,255,255,0.22)' }]} />
         </LinearGradient>
       </Animated.View>
     </Pressable>

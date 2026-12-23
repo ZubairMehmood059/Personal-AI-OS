@@ -16,7 +16,7 @@ import {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
-import { type } from '@/theme';
+import { radii, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface BarDatum {
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     width: 92,
-    borderRadius: 10,
+    borderRadius: radii.small,
     borderWidth: 1,
     paddingVertical: 4,
     paddingHorizontal: 8,

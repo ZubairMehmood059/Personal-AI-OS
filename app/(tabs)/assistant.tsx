@@ -386,5 +386,5 @@ const styles = StyleSheet.create({
   composerCard: { gap: spacing.sm },
   input: { minHeight: 52, maxHeight: 140, ...type.bodyMedium, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   composerActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  sendButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 42, height: 42, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 });

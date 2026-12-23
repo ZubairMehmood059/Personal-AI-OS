@@ -10,6 +10,7 @@
 import { useWindowDimensions } from 'react-native';
 
 import { layout, spacing } from './layout';
+import { fontSizes } from './typography';
 
 export const breakpoints = {
   /** Below this width phones are considered compact (e.g. 320dp). */
@@ -78,4 +79,4 @@ export function useResponsive(): ResponsiveLayout {
  * Minimum legible caption size (dp) for dense meta labels. Keeps micro copy
  * readable on small phones and with Android font scaling.
  */
-export const minCaptionFontSize = 12;
+export const minCaptionFontSize = fontSizes.xs;

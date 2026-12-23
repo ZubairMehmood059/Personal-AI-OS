@@ -211,13 +211,12 @@ const styles = StyleSheet.create({
   checkCircle: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillarText: {
     flex: 1,
-    lineHeight: 19,
   },
   toneHeading: {
     marginBottom: -6,
@@ -241,7 +240,7 @@ const styles = StyleSheet.create({
   radioOuter: {
     width: 21,
     height: 21,
-    borderRadius: 11,
+    borderRadius: radii.pill,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -249,6 +248,6 @@ const styles = StyleSheet.create({
   radioInner: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: radii.pill,
   },
 });

@@ -57,7 +57,7 @@ import {
   getAutomationSummary,
   useWorkspaceStore,
 } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'active' | 'templates' | 'builder' | 'history';
@@ -1502,8 +1502,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.1,
   },
   banner: {
@@ -1536,8 +1536,8 @@ const styles = StyleSheet.create({
   },
   sectionEyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
   },
   sectionHead: {
@@ -1603,7 +1603,7 @@ const styles = StyleSheet.create({
   switchTrack: {
     width: 48,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radii.pill,
     borderWidth: 1,
     padding: 3,
     justifyContent: 'center',
@@ -1611,7 +1611,7 @@ const styles = StyleSheet.create({
   switchThumb: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     shadowColor: '#000000',
     shadowOpacity: 0.18,
     shadowRadius: 2,
@@ -1640,8 +1640,8 @@ const styles = StyleSheet.create({
   },
   logicPillText: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.8,
   },
   logicText: {
@@ -1683,8 +1683,8 @@ const styles = StyleSheet.create({
   },
   impactLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0.1,
   },
   cooldownMeta: {
@@ -1707,7 +1707,7 @@ const styles = StyleSheet.create({
   bulletDot: {
     width: 5,
     height: 5,
-    borderRadius: 3,
+    borderRadius: radii.pill,
     marginTop: 6,
   },
   impactBulletText: {
@@ -1733,7 +1733,7 @@ const styles = StyleSheet.create({
   emptyIcon: {
     width: 48,
     height: 48,
-    borderRadius: 17,
+    borderRadius: radii.medium,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1761,7 +1761,7 @@ const styles = StyleSheet.create({
   templateIcon: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1796,9 +1796,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   stepNumber: {
-    fontFamily: fontFamily.monoMedium,
-    fontSize: 11.5,
-    lineHeight: 12,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.4,
   },
   builderCard: {
@@ -1812,7 +1812,7 @@ const styles = StyleSheet.create({
   builderIcon: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1825,8 +1825,8 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
@@ -1846,7 +1846,7 @@ const styles = StyleSheet.create({
   optionRadio: {
     width: 18,
     height: 18,
-    borderRadius: 9,
+    borderRadius: radii.pill,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1854,7 +1854,7 @@ const styles = StyleSheet.create({
   optionDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radii.pill,
   },
   optionCopy: {
     flex: 1,
@@ -1875,8 +1875,8 @@ const styles = StyleSheet.create({
   },
   miniLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.9,
   },
   cooldownRow: {
@@ -1940,7 +1940,7 @@ const styles = StyleSheet.create({
   logIcon: {
     width: 36,
     height: 36,
-    borderRadius: 13,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

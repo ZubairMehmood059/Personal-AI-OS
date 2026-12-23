@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   bannerIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -188,6 +188,5 @@ const styles = StyleSheet.create({
   },
   noteText: {
     textAlign: 'center',
-    lineHeight: 17,
   },
 });

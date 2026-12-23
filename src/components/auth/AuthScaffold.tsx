@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 
 import { GlassIconButton, LiquidGlassBackground } from '@/components/glass';
-import { getResponsiveLayout, spacing, type, useResponsive } from '@/theme';
+import { getResponsiveLayout, spacing, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface AuthScaffoldProps {
@@ -100,7 +100,6 @@ export interface AuthHeaderProps {
 
 export function AuthHeader({ title, onBack, style }: AuthHeaderProps) {
   const { colors } = useTheme();
-  const { compact } = useResponsive();
 
   return (
     <View style={[styles.header, style]}>
@@ -114,7 +113,6 @@ export function AuthHeader({ title, onBack, style }: AuthHeaderProps) {
         style={[
           type.displaySmall,
           styles.headerTitle,
-          compact && styles.headerTitleCompact,
           { color: colors.onSurface },
         ]}
         numberOfLines={1}
@@ -154,9 +152,5 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingRight: spacing.xs,
-  },
-  headerTitleCompact: {
-    fontSize: 24,
-    lineHeight: 30,
   },
 });

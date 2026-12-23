@@ -46,7 +46,7 @@ import {
   getCareerSummary,
   useWorkspaceStore,
 } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'overview' | 'skills' | 'projects' | 'jobs';
@@ -1341,8 +1341,8 @@ function FormSheet({
               borderColor: glass.border,
               backgroundColor: colors.surface,
               borderWidth: 1,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
+              borderTopLeftRadius: radii.extraLarge,
+              borderTopRightRadius: radii.extraLarge,
               paddingBottom: Math.max(insets.bottom, spacing.lg),
             },
           ]}
@@ -1379,8 +1379,8 @@ const styles = StyleSheet.create({
   headerCopy: { flex: 1, minWidth: 0, gap: 1 },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.1,
   },
   section: { gap: spacing.md },
@@ -1404,7 +1404,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   goalTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  percent: { fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24 },
+  percent: { fontFamily: fontFamily.semibold, fontSize: fontSizes.lg, lineHeight: lineHeights.lg },
   cardActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1442,15 +1442,15 @@ const styles = StyleSheet.create({
   },
   pipelineCount: {
     fontFamily: fontFamily.semibold,
-    fontSize: 19,
-    lineHeight: 24,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
   },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   projectTopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   projectIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1466,25 +1466,23 @@ const styles = StyleSheet.create({
   radioOuter: {
     width: 18,
     height: 18,
-    borderRadius: 9,
+    borderRadius: radii.pill,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioInner: { width: 9, height: 9, borderRadius: 5 },
+  radioInner: { width: 9, height: 9, borderRadius: radii.pill },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     maxHeight: '88%',
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
     paddingBottom: spacing.lg,
   },
   sheetHandle: {
     alignSelf: 'center',
     width: 42,
     height: 4,
-    borderRadius: 2,
+    borderRadius: radii.pill,
     backgroundColor: 'rgba(128,128,128,0.35)',
     marginTop: spacing.sm,
     marginBottom: spacing.sm,

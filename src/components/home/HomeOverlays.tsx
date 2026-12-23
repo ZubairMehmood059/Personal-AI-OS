@@ -42,7 +42,7 @@ import {
   useNotificationActions,
   useNotificationsQuery,
 } from '@/hooks/use-activity-data';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface HomeOverlayProps {
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
   overlayIcon: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -830,8 +830,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.3,
   },
   searchFieldWrap: {
@@ -865,8 +865,8 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
   },
   groupCard: {
@@ -945,7 +945,7 @@ const styles = StyleSheet.create({
   notifTrash: {
     width: 44,
     height: 44,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -988,15 +988,15 @@ const styles = StyleSheet.create({
   codeCircle: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   codeText: {
-    fontFamily: fontFamily.monoMedium,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
   },
   unreadDot: {
     position: 'absolute',
@@ -1004,7 +1004,7 @@ const styles = StyleSheet.create({
     right: -2,
     width: 9,
     height: 9,
-    borderRadius: 5,
+    borderRadius: radii.pill,
     borderWidth: 1.5,
   },
   notifFooter: {

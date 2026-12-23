@@ -20,7 +20,7 @@ import {
   type AssistantMessage,
   type AssistantProposal,
 } from '@/data/mock-data';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface AssistantProposalCardProps {
@@ -320,8 +320,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
     flex: 1,
   },
@@ -339,8 +339,8 @@ const styles = StyleSheet.create({
   },
   impactLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.9,
     paddingTop: 1,
   },

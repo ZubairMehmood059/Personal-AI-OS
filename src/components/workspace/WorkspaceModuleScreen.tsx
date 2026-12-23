@@ -51,7 +51,7 @@ import {
   useWorkspaceStore,
   type WorkspaceDocumentPatch,
 } from '@/state/workspace-store';
-import { fontFamily, layout, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, layout, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 import { getSessionMode } from '@/services/session';
 import { refreshBackendWorkspace } from '@/repositories/sync-engine';
@@ -1130,8 +1130,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.1,
   },
   banner: {
@@ -1179,7 +1179,7 @@ const styles = StyleSheet.create({
   folderIcon: {
     width: 34,
     height: 34,
-    borderRadius: 12,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1243,8 +1243,8 @@ const styles = StyleSheet.create({
   },
   docBadgeText: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.6,
   },
   docCopy: {
@@ -1267,7 +1267,7 @@ const styles = StyleSheet.create({
   emptyIcon: {
     width: 46,
     height: 46,
-    borderRadius: 17,
+    borderRadius: radii.medium,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

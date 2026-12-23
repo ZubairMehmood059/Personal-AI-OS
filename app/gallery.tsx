@@ -29,7 +29,7 @@ import {
 } from '@/components/glass';
 import { AiOrb3D, ORB_STATES, type OrbState } from '@/components/orb/AiOrb3D';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fontFamily, layout, radii, spacing, type } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, layout, radii, spacing, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const BAR_DATA = [
@@ -317,8 +317,8 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 2 },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.4,
   },
   stack: { gap: spacing.sm },
@@ -334,13 +334,13 @@ const styles = StyleSheet.create({
   orbItem: { alignItems: 'center', gap: 4, width: 92 },
   monoLabel: {
     fontFamily: fontFamily.mono,
-    fontSize: 11.5,
-    lineHeight: 12,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.8,
   },
   swatchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   swatchItem: { width: 78, gap: 3 },
   swatch: { height: 44, borderRadius: radii.small, borderWidth: 1 },
-  swatchLabel: { fontFamily: fontFamily.medium, fontSize: 11.5, lineHeight: 15 },
-  swatchHex: { fontFamily: fontFamily.mono, fontSize: 11.5, lineHeight: 15 },
+  swatchLabel: { fontFamily: fontFamily.medium, fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
+  swatchHex: { fontFamily: fontFamily.mono, fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
 });

@@ -1,7 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type } from '@/theme';
+import { radii, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface BarDatum {
@@ -70,5 +70,5 @@ export function InteractiveMonthlyBarChart({
 const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end' },
   col: { alignItems: 'center', justifyContent: 'flex-end' },
-  bar: { borderRadius: 8, minWidth: 6 },
+  bar: { borderRadius: radii.extraSmall, minWidth: 6 },
 });

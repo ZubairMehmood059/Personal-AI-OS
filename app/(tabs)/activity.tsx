@@ -351,5 +351,5 @@ const styles = StyleSheet.create({
   notifActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs },
   notifFooter: { marginTop: spacing.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   iconAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  unreadDot: { width: 8, height: 8, borderRadius: radii.pill, marginTop: 6 },
 });

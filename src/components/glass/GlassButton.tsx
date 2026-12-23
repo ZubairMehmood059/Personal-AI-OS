@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
-import { fontFamily, layout, radii, spacing, type } from '@/theme';
+import { fontFamily, fontSizes, layout, lineHeights, radii, spacing, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const tap = () => {
@@ -197,7 +197,7 @@ export function GlassIconButton({
         {
           width: diameter,
           height: diameter,
-          borderRadius: diameter / 2,
+          borderRadius: radii.pill,
           backgroundColor: active ? colors.primaryContainer : glass.fill,
           borderColor: active ? withSheen(glass.sheen) : glass.border,
           opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
@@ -262,7 +262,7 @@ export function GlassChip({
       {icon}
       <Text
         style={[
-          compact ? styles.chipLabelCompact : styles.chipLabel,
+          styles.chipLabel,
           { color: selected ? toneColor : colors.mutedText },
         ]}
         numberOfLines={1}
@@ -428,14 +428,8 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontFamily: type.labelMedium.fontFamily,
-    fontSize: 12.5,
-    lineHeight: 17,
-    letterSpacing: 0.2,
-  },
-  chipLabelCompact: {
-    fontFamily: type.labelMedium.fontFamily,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.2,
   },
   pill: {
@@ -456,7 +450,7 @@ const styles = StyleSheet.create({
   dot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
     shadowOpacity: 0.8,
     shadowRadius: 6,

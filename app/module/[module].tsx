@@ -38,7 +38,7 @@ import { ProductivityModuleScreen } from '@/components/productivity/Productivity
 import { StudyModuleScreen } from '@/components/study/StudyModuleScreen';
 import { WorkspaceModuleScreen } from '@/components/workspace/WorkspaceModuleScreen';
 import { getTaskCounts, useWorkspaceStore } from '@/state/workspace-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type PreviewModuleId = Exclude<ModuleId, 'assistant' | 'workspace'>;
@@ -399,8 +399,8 @@ const styles = StyleSheet.create({
   topBarCopy: { flex: 1, gap: 1, minWidth: 0 },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.3,
   },
   introRow: {
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   introIcon: {
     width: 44,
     height: 44,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -426,15 +426,15 @@ const styles = StyleSheet.create({
   shortcutIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   shortcutCopy: { flex: 1, gap: 1 },
   shortcutEyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
   },
 
@@ -447,8 +447,8 @@ const styles = StyleSheet.create({
   statContent: { gap: 4, minHeight: 46, justifyContent: 'center' },
   statValue: {
     fontFamily: fontFamily.semibold,
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
     letterSpacing: -0.25,
   },
 

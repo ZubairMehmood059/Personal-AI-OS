@@ -38,7 +38,7 @@ import { getSessionMode, sessionPlatform } from '@/services/session';
 import { saveProfileName } from '@/repositories/profile-repository';
 import { useAuthStore } from '@/state/auth-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /* ------------------------------------------------------------------------- */
@@ -578,15 +578,15 @@ const styles = StyleSheet.create({
   headerIcon: {
     width: 42,
     height: 42,
-    borderRadius: 15,
+    borderRadius: radii.small,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.3,
   },
   sheetScroll: {
@@ -620,12 +620,11 @@ const styles = StyleSheet.create({
   previewNoteText: {
     flex: 1,
     minWidth: 180,
-    lineHeight: 16,
   },
   sectionLabel: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 14,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.1,
     marginTop: spacing.xs,
   },
@@ -644,7 +643,7 @@ const styles = StyleSheet.create({
   switchTrack: {
     width: 46,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radii.pill,
     borderWidth: 1,
     padding: 3,
     justifyContent: 'center',
@@ -652,7 +651,7 @@ const styles = StyleSheet.create({
   switchThumb: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     backgroundColor: '#FFFFFF',
     shadowColor: '#000000',
     shadowOpacity: 0.25,

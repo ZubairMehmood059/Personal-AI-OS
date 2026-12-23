@@ -71,7 +71,7 @@ import {
   routeForActivityModule,
 } from '@/repositories/activity-repository';
 import { useActivityHistoryQuery, useNotificationsQuery } from '@/hooks/use-activity-data';
-import { fontFamily, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const QUICK_ACTIONS = [
@@ -180,26 +180,38 @@ export default function HomeScreen() {
   const dateLine = useMemo(() => getModuleDateLine(), []);
   const greeting = useMemo(() => getGreeting(), []);
   const cardType = useMemo(() => {
-    const scale = width <= 340 ? 0.92 : width < 380 ? 0.96 : tablet ? 1.08 : 1;
-    const s = (size: number, min = 11.5) => Math.max(min, Math.round(size * scale * 10) / 10);
-    const lh = (size: number, ratio = 1.3) => Math.round(size * ratio);
+    const dense = width <= 340;
     return {
-      heroTitle: { fontSize: s(20, 18), lineHeight: lh(s(20, 18), 1.3) },
-      sectionTitle: { fontSize: s(19, 17), lineHeight: lh(s(19, 17), 1.3) },
-      briefingTitle: { fontSize: s(18, 16), lineHeight: lh(s(18, 16), 1.28) },
-      briefingBody: { fontSize: s(14, 12.5), lineHeight: lh(s(14, 12.5), 1.45) },
-      briefingMeta: { fontSize: s(14.5, 13), lineHeight: lh(s(14.5, 13), 1.4) },
-      kpiLabel: { fontSize: s(13, 12), lineHeight: lh(s(13, 12), 1.4) },
-      kpiValue: { fontSize: s(compact ? 18 : 22, 17), lineHeight: lh(s(compact ? 18 : 22, 17), 1.22) },
-      kpiMeta: { fontSize: s(12, 11.5), lineHeight: lh(s(12, 11.5), 1.4) },
-      quickLabel: { fontSize: s(13.5, 12), lineHeight: lh(s(13.5, 12), 1.35) },
-      cardTitle: { fontSize: s(14.5, 13), lineHeight: lh(s(14.5, 13), 1.38) },
-      cardBody: { fontSize: s(13, 12), lineHeight: lh(s(13, 12), 1.45) },
-      cardMeta: { fontSize: s(12, 11.5), lineHeight: lh(s(12, 11.5), 1.4) },
-      statValue: { fontSize: s(26, 22), lineHeight: lh(s(26, 22), 1.2) },
-      financeBalance: { fontSize: s(28, 22), lineHeight: lh(s(28, 22), 1.25) },
+      heroTitle: dense
+        ? { fontSize: fontSizes.lg, lineHeight: lineHeights.lg }
+        : { fontSize: fontSizes.xl, lineHeight: lineHeights.xl },
+      sectionTitle: { fontSize: fontSizes.lg, lineHeight: lineHeights.lg },
+      briefingTitle: dense
+        ? { fontSize: fontSizes.md, lineHeight: lineHeights.md }
+        : { fontSize: fontSizes.lg, lineHeight: lineHeights.lg },
+      briefingBody: { fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
+      briefingMeta: dense
+        ? { fontSize: fontSizes.xs, lineHeight: lineHeights.xs }
+        : { fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
+      kpiLabel: { fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
+      kpiValue: compact
+        ? { fontSize: fontSizes.lg, lineHeight: lineHeights.lg }
+        : { fontSize: fontSizes.xl, lineHeight: lineHeights.xl },
+      kpiMeta: { fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
+      quickLabel: dense
+        ? { fontSize: fontSizes.xs, lineHeight: lineHeights.xs }
+        : { fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
+      cardTitle: { fontSize: fontSizes.sm, lineHeight: lineHeights.sm },
+      cardBody: { fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
+      cardMeta: { fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
+      statValue: compact
+        ? { fontSize: fontSizes.xl, lineHeight: lineHeights.xl }
+        : { fontSize: fontSizes.xxl, lineHeight: lineHeights.xxl },
+      financeBalance: compact
+        ? { fontSize: fontSizes.xxl, lineHeight: lineHeights.xxl }
+        : { fontSize: fontSizes.display, lineHeight: lineHeights.display },
     };
-  }, [compact, tablet, width]);
+  }, [compact, width]);
 
   const taskCounts = useMemo(() => {
     const done = productivityTasks.reduce((count, task) => count + (task.completed ? 1 : 0), 0);
@@ -660,7 +672,7 @@ export default function HomeScreen() {
                 <View key={action.key} style={styles.flexOne}>
                   <LiquidGlassCard
                     padding={0}
-                    radius={20}
+                    radius={radii.medium}
                     onPress={() => router.push(action.route)}
                     accessibilityLabel={action.accessibilityLabel}
                     contentStyle={styles.quickTile}
@@ -1008,19 +1020,19 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 1, minWidth: 0 },
   dateLine: {
     fontFamily: fontFamily.medium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.5,
   },
   greeting: {
     fontFamily: fontFamily.semibold,
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: fontSizes.xxl,
+    lineHeight: lineHeights.xxl,
     letterSpacing: -0.5,
   },
   greetingCompact: {
-    fontSize: 22,
-    lineHeight: 27,
+    fontSize: fontSizes.xl,
+    lineHeight: lineHeights.xl,
   },
   headerActions: {
     flexDirection: 'row',
@@ -1034,16 +1046,16 @@ const styles = StyleSheet.create({
     right: -3,
     minWidth: 19,
     height: 19,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   bellBadgeText: {
-    fontFamily: fontFamily.bold,
-    fontSize: 11.5,
-    lineHeight: 13,
+    fontFamily: fontFamily.semibold,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
   },
 
   heroRow: {
@@ -1061,8 +1073,8 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontFamily: fontFamily.semibold,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: fontSizes.xl,
+    lineHeight: lineHeights.xl,
     letterSpacing: -0.2,
     flex: 1,
   },
@@ -1087,15 +1099,15 @@ const styles = StyleSheet.create({
   briefingIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   briefingTitleWrap: { flex: 1, gap: 1, minWidth: 0 },
   briefingTitle: {
     fontFamily: fontFamily.semibold,
-    fontSize: 18,
-    lineHeight: 23,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
     letterSpacing: -0.15,
   },
   briefingControls: {
@@ -1125,15 +1137,15 @@ const styles = StyleSheet.create({
   briefingRowCopy: { flex: 1, gap: 1 },
   briefingRowTitle: {
     fontFamily: fontFamily.semibold,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0,
   },
   briefingRowText: {
     flex: 1,
     fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0.1,
   },
   briefingActions: {
@@ -1157,20 +1169,20 @@ const styles = StyleSheet.create({
   },
   kpiValue: {
     fontFamily: fontFamily.semibold,
-    fontSize: 22,
-    lineHeight: 27,
+    fontSize: fontSizes.xl,
+    lineHeight: lineHeights.xl,
     letterSpacing: -0.5,
   },
   kpiValueCompact: {
-    fontSize: 18,
-    lineHeight: 23,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
   },
 
   sectionWrap: { gap: spacing.sm + 2 },
   sectionTitle: {
     fontFamily: fontFamily.semibold,
-    fontSize: 19,
-    lineHeight: 25,
+    fontSize: fontSizes.lg,
+    lineHeight: lineHeights.lg,
     letterSpacing: -0.2,
   },
   quickRow: {
@@ -1186,8 +1198,8 @@ const styles = StyleSheet.create({
   },
   quickLabel: {
     fontFamily: fontFamily.medium,
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0.1,
   },
 
@@ -1202,7 +1214,7 @@ const styles = StyleSheet.create({
   codePill: {
     minWidth: 68,
     flexShrink: 0,
-    borderRadius: 10,
+    borderRadius: radii.extraSmall,
     borderWidth: 1,
     paddingHorizontal: spacing.xs,
     paddingVertical: 5,
@@ -1210,9 +1222,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   codePillText: {
-    fontFamily: fontFamily.monoMedium,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: -0.1,
   },
   classCopy: { flex: 1, gap: 2, minWidth: 0 },
@@ -1235,7 +1247,7 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radii.pill,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1243,8 +1255,8 @@ const styles = StyleSheet.create({
   taskCopy: { flex: 1, gap: 1, minWidth: 0 },
   taskTitle: {
     fontFamily: fontFamily.medium,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
     letterSpacing: 0,
   },
 
@@ -1260,9 +1272,9 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   financeBalance: {
-    fontFamily: fontFamily.monoSemibold,
-    fontSize: 28,
-    lineHeight: 36,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.display,
+    lineHeight: lineHeights.display,
     letterSpacing: -0.9,
     marginTop: spacing.xs,
   },
@@ -1279,8 +1291,8 @@ const styles = StyleSheet.create({
   },
   pulseValue: {
     fontFamily: fontFamily.semibold,
-    fontSize: 26,
-    lineHeight: 31,
+    fontSize: fontSizes.display,
+    lineHeight: lineHeights.display,
     letterSpacing: -0.5,
   },
 
@@ -1294,15 +1306,15 @@ const styles = StyleSheet.create({
   activityCode: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   activityCodeText: {
-    fontFamily: fontFamily.monoMedium,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontFamily: fontFamily.mono,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
   },
   activityCopy: { flex: 1, gap: 1, minWidth: 0 },
   activityTime: {

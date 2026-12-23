@@ -26,7 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { QuickCommandSheet } from '@/navigation/QuickCommandSheet';
-import { layout, radii, spacing, type, withAlpha } from '@/theme';
+import { fontSizes, layout, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type IconComponent = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
@@ -158,7 +158,7 @@ export function FloatingGlassNavBar({
     >
       <LinearGradient
         colors={[glass.fillElevated, glass.fill]}
-        style={[StyleSheet.absoluteFill, { borderRadius: radii.nav }]}
+        style={[StyleSheet.absoluteFill, { borderRadius: radii.extraLarge }]}
         pointerEvents="none"
       />
       <LinearGradient
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: layout.navMaxWidth,
     height: layout.navBarHeight,
-    borderRadius: radii.nav,
+    borderRadius: radii.extraLarge,
     borderWidth: 1,
     overflow: 'hidden',
     shadowOpacity: 0.5,
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   },
   railSurface: {
     width: 96,
-    borderRadius: radii.nav,
+    borderRadius: radii.extraLarge,
     borderWidth: 1,
     overflow: 'hidden',
     shadowOpacity: 0.45,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     minHeight: 56,
-    borderRadius: 24,
+    borderRadius: radii.large,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
@@ -292,16 +292,16 @@ const styles = StyleSheet.create({
     gap: 3,
     minHeight: 58,
     width: 78,
-    borderRadius: 22,
+    borderRadius: radii.large,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   itemLabel: {
     fontFamily: type.labelSmall.fontFamily,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0,
     textAlign: 'center',
   },
-  railLabel: { fontSize: 12, lineHeight: 16 },
+  railLabel: { fontSize: fontSizes.xs, lineHeight: lineHeights.xs },
 });

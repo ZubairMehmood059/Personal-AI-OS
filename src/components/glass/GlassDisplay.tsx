@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { fontFamily, radii, spacing, type, withAlpha } from '@/theme';
+import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface SegmentedOption<T extends string> {
@@ -67,7 +67,6 @@ export function GlassSegmentedControl<T extends string>({
             <Text
               style={[
                 styles.segmentLabel,
-                compact && styles.segmentLabelCompact,
                 { color: selected ? colors.onSurface : colors.mutedText },
               ]}
               numberOfLines={1}
@@ -224,7 +223,7 @@ export function GlassProgressBar({
         styles.progressTrack,
         {
           height,
-          borderRadius: height / 2,
+          borderRadius: radii.pill,
           backgroundColor: trackColor ?? withAlpha(fillColor, 0.16),
         },
         style,
@@ -237,7 +236,7 @@ export function GlassProgressBar({
         style={{
           width: `${clamped * 100}%`,
           height: '100%',
-          borderRadius: height / 2,
+          borderRadius: radii.pill,
           backgroundColor: fillColor,
         }}
       />
@@ -269,15 +268,11 @@ const styles = StyleSheet.create({
   segmentCompact: { minHeight: 44, paddingHorizontal: 2 },
   segmentLabel: {
     fontFamily: type.labelMedium.fontFamily,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0,
     flexShrink: 1,
     textAlign: 'center',
-  },
-  segmentLabelCompact: {
-    fontSize: 12,
-    lineHeight: 16,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -295,8 +290,8 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
@@ -307,8 +302,8 @@ const styles = StyleSheet.create({
   stat: { gap: 2 },
   statLabel: {
     fontFamily: fontFamily.medium,
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: fontSizes.xs,
+    lineHeight: lineHeights.xs,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
