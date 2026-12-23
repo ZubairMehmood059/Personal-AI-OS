@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
@@ -14,12 +14,13 @@ import {
   UserRound,
 } from 'lucide-react-native';
 
+import { AuthEnvelopeContainer } from '@/components/auth/AuthEnvelope';
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';
 import { getErrorMessage } from '@/api/errors';
 import { isValidEmail } from '@/lib/validation';
-import { sessionApi } from '@/services/session';
+import { sessionApi, type AuthSessionResult } from '@/services/session';
 import { useAuthStore } from '@/state/auth-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
 import { radii, spacing, type, withAlpha } from '@/theme';
@@ -41,6 +42,8 @@ export default function RegisterScreen() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sealed, setSealed] = useState(false);
+  const pendingResultRef = useRef<AuthSessionResult | null>(null);
 
   const clearError = (field: FieldName) => {
     setErrors((current) => {
@@ -80,15 +83,23 @@ export default function RegisterScreen() {
         acceptedTerms: true,
       });
       setIdentity({ fullName, email, university, major });
-      const auth = useAuthStore.getState();
-      auth.setSession(result);
-      auth.beginOnboarding();
-      router.push('/onboarding');
+      pendingResultRef.current = result;
+      setSealed(true);
     } catch (error) {
       setAuthError(getErrorMessage(error, 'Unable to create account. Please try again.'));
-    } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSealedComplete = () => {
+    const result = pendingResultRef.current;
+    if (!result) return;
+    pendingResultRef.current = null;
+    const auth = useAuthStore.getState();
+    auth.setSession(result);
+    auth.beginOnboarding();
+    router.push('/onboarding');
+    setSubmitting(false);
   };
 
   const iconColor = colors.mutedText;
@@ -97,7 +108,8 @@ export default function RegisterScreen() {
     <AuthScaffold keyboard contentStyle={styles.content}>
       <AuthHeader title="Create Account" onBack={() => safeBack('/login')} />
 
-      <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>
+      <AuthEnvelopeContainer sealed={sealed} onSealedComplete={handleSealedComplete}>
+        <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>
         <View style={styles.cardHeader}>
           <Text style={[type.headlineSmall, { color: colors.onSurface }]}>
             Identity & Academic Profile
@@ -228,7 +240,8 @@ export default function RegisterScreen() {
         />
 
         <SocialAuthButtons mode="register" />
-      </LiquidGlassCard>
+        </LiquidGlassCard>
+      </AuthEnvelopeContainer>
     </AuthScaffold>
   );
 }

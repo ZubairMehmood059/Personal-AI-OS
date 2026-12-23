@@ -11,6 +11,7 @@ import {
   UserPlus,
 } from 'lucide-react-native';
 
+import { AuthEnvelopeBadge } from '@/components/auth/AuthEnvelope';
 import { AuthScaffold } from '@/components/auth/AuthScaffold';
 import {
   GlassIconButton,
@@ -133,6 +134,7 @@ export default function WelcomeScreen() {
       </LiquidGlassCard>
 
       <View style={styles.actions}>
+        <AuthEnvelopeBadge onPress={() => router.push('/login')} />
         <GlassPrimaryButton
           label="Create Account"
           fullWidth

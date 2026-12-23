@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
 import { AlertCircle, Eye, EyeOff, LockKeyhole, LogIn, Mail } from 'lucide-react-native';
 
+import { AuthEnvelopeContainer } from '@/components/auth/AuthEnvelope';
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';
@@ -11,7 +12,7 @@ import { isMockAuthEnabled } from '@/api/config';
 import { getErrorMessage } from '@/api/errors';
 import { getSettings } from '@/api/users';
 import { DEMO_CREDENTIALS, isValidEmail } from '@/lib/validation';
-import { getSessionMode, sessionApi } from '@/services/session';
+import { getSessionMode, sessionApi, type AuthSessionResult } from '@/services/session';
 import { useAuthStore } from '@/state/auth-store';
 import { useOnboardingStore } from '@/state/onboarding-store';
 import { radii, spacing, type, withAlpha } from '@/theme';
@@ -30,6 +31,8 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sealed, setSealed] = useState(false);
+  const pendingResultRef = useRef<AuthSessionResult | null>(null);
 
   const fillDemo = () => {
     setEmail(DEMO_CREDENTIALS.email);
@@ -61,38 +64,49 @@ export default function LoginScreen() {
           major: '',
         });
       }
-      const auth = useAuthStore.getState();
-      auth.setSession(result);
 
-      let completed = true;
-      if (getSessionMode() === 'backend') {
-        try {
-          const settings = await getSettings();
-          onboarding.applyServerSettings({
-            selectedPillars: settings.selectedPillars,
-            assistantTone: settings.assistantTone,
-            onboardingCompleted: settings.onboardingCompleted,
-            fullName: result.user.displayName,
-            email: normalizedEmail,
-          });
-          completed = settings.onboardingCompleted;
-        } catch {
-          // The session is valid even if settings could not be fetched.
-        }
-      }
-
-      if (completed) {
-        auth.completeOnboarding();
-        router.replace('/');
-      } else {
-        auth.beginOnboarding();
-        router.replace('/onboarding');
-      }
+      pendingResultRef.current = result;
+      setSealed(true);
     } catch (error) {
       setAuthError(getErrorMessage(error, 'Unable to sign in. Please try again.'));
-    } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSealedComplete = async () => {
+    const result = pendingResultRef.current;
+    if (!result) return;
+    pendingResultRef.current = null;
+    const onboarding = useOnboardingStore.getState();
+    const normalizedEmail = result.user.email.toLowerCase();
+    const auth = useAuthStore.getState();
+    auth.setSession(result);
+
+    let completed = true;
+    if (getSessionMode() === 'backend') {
+      try {
+        const settings = await getSettings();
+        onboarding.applyServerSettings({
+          selectedPillars: settings.selectedPillars,
+          assistantTone: settings.assistantTone,
+          onboardingCompleted: settings.onboardingCompleted,
+          fullName: result.user.displayName,
+          email: normalizedEmail,
+        });
+        completed = settings.onboardingCompleted;
+      } catch {
+        // The session is valid even if settings could not be fetched.
+      }
+    }
+
+    if (completed) {
+      auth.completeOnboarding();
+      router.replace('/');
+    } else {
+      auth.beginOnboarding();
+      router.replace('/onboarding');
+    }
+    setSubmitting(false);
   };
 
   const iconColor = colors.mutedText;
@@ -101,7 +115,8 @@ export default function LoginScreen() {
     <AuthScaffold keyboard contentStyle={styles.content}>
       <AuthHeader title="Sign In" onBack={() => safeBack('/welcome')} />
 
-      <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>
+      <AuthEnvelopeContainer sealed={sealed} onSealedComplete={handleSealedComplete}>
+        <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>
         <View style={styles.cardHeader}>
           <Text style={[type.headlineSmall, { color: colors.onSurface }]}>
             Welcome back to your OS
@@ -214,7 +229,8 @@ export default function LoginScreen() {
         />
 
         <SocialAuthButtons mode="login" />
-      </LiquidGlassCard>
+        </LiquidGlassCard>
+      </AuthEnvelopeContainer>
 
       <Pressable
         accessibilityRole="button"
