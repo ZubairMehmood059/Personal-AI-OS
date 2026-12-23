@@ -91,3 +91,21 @@
 - Implement Google Sign-In with real server-side verification.
 - Configure/verify SMTP, AI provider, and S3 in real environments.
 - Add CI workflow (typecheck, backend tests, build checks, secret scanning).
+
+## H. Final quality checks (2026-12-23)
+
+### Gitleaks
+- Command: `gitleaks detect --source D:\p --report-format json --report-path D:\Temp\opencode\gitleaks-history.json --redact --no-banner`
+- Result: **PASS** (exit 0) — 56 commits scanned, ~2.63 MB scanned, **no leaks found**.
+- Basic filename/pattern checks also found no tracked `.env`/keystore/private-key/APK files and no obvious token/private-key patterns.
+
+### Autocannon (100 concurrent users, local safe test)
+- `npx -y autocannon -c 100 -d 10 -j http://localhost:8080/api/v1/health` → 2xx 10777, non2xx 0, errors 74 (connection-level), timeouts 0, avg latency 96.17ms, p99 1315ms, ~1077 req/s.
+- `npx -y autocannon -c 100 -d 10 -j -H "Authorization=Bearer <redacted>" http://localhost:8080/api/v1/dashboard/summary` (disposable test user) → 2xx 3049, non2xx 0, errors 0, timeouts 0, avg latency 324.7ms, p99 2658ms, ~305 req/s.
+- No 5xx/4xx observed. Rate-limited endpoints not load-tested.
+
+### Lighthouse (mobile emulation, local Expo web export)
+- Command: `npx -y lighthouse http://localhost:4173/welcome --output=json --output=html --output-path=D:\Temp\opencode\lighthouse-welcome --chrome-flags="--headless=new --no-sandbox" --quiet`
+- Scores: **Performance 37 / Accessibility 100 / Best Practices 100 / SEO 82**
+- Metrics: FCP 0.65s, LCP 8.15s, TBT 5.53s, CLS 0.01, Speed Index 8.61s, TTI 11.87s.
+- Issues: heavy JS bundle/main-thread work, LCP/TBT/TTI under mobile throttling, missing meta description/robots/source-map/cache/font optimizations. No code changes applied to avoid destabilizing; see `docs/PERFORMANCE_AUDIT.md`.

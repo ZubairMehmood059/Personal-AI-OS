@@ -83,3 +83,11 @@ Scope: full-stack review (Spring Boot backend, Expo/React Native mobile, Android
 - `android/app/src/main/AndroidManifest.xml` (local managed file; ignored by git)
 
 No secrets were added to source or docs.
+
+## Gitleaks scan (2026-12-23)
+
+- Tool: `gitleaks` v8.24.2 (downloaded to temp, Windows x64)
+- Command (git history + tracked files): `gitleaks detect --source D:\p --report-format json --report-path D:\Temp\opencode\gitleaks-history.json --redact --no-banner`
+- Result: **PASS** (exit code 0). Output: `56 commits scanned`, `~2.63 MB scanned`, `no leaks found`.
+- Additional checks: no tracked `.env`/keystore/private-key/APK files (except `.env.example` templates); no obvious token/private-key pattern hits in tracked files; no sensitive filenames found in git history.
+- Limitation: this is not a guarantee of secret-free history; gitleaks rules cover common patterns. Rotate any credentials that were ever exposed outside git.
