@@ -17,6 +17,7 @@ import {
   GlassIconButton,
   GlassOutlinedButton,
   GlassPillBadge,
+  GlassTransitionContainer,
   LiquidGlassCard,
 } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
@@ -188,23 +189,43 @@ export default function ModulePreviewScreen() {
   }
 
   if (rawModule === 'finance') {
-    return <FinanceModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="finance">
+        <FinanceModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   if (rawModule === 'productivity') {
-    return <ProductivityModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="productivity">
+        <ProductivityModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   if (rawModule === 'study') {
-    return <StudyModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="study">
+        <StudyModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   if (rawModule === 'career') {
-    return <CareerModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="career">
+        <CareerModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   if (rawModule === 'automation') {
-    return <AutomationModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="automation">
+        <AutomationModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   if (!isModuleId(rawModule) || rawModule === 'assistant') {
@@ -234,7 +255,11 @@ export default function ModulePreviewScreen() {
   }
 
   if (rawModule === 'workspace') {
-    return <WorkspaceModuleScreen />;
+    return (
+      <GlassTransitionContainer transitionKey="workspace">
+        <WorkspaceModuleScreen />
+      </GlassTransitionContainer>
+    );
   }
 
   const module = MODULE_BY_ID[rawModule];

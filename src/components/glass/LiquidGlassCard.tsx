@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -15,6 +16,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
+import { setCardTransitionOrigin } from '@/state/transition-store';
 import { radii, spacing } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -28,6 +30,8 @@ export interface LiquidGlassCardProps {
   onPress?: () => void;
   onLongPress?: () => void;
   haptic?: boolean;
+  /** Optional key (e.g. module id) to capture window rect for card-expansion transitions. */
+  transitionKey?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }
@@ -46,30 +50,44 @@ export function LiquidGlassCard({
   onPress,
   onLongPress,
   haptic = true,
+  transitionKey,
   accessibilityLabel,
   accessibilityHint,
 }: LiquidGlassCardProps) {
   const { colors, glass } = useTheme();
+  const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const cardRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   const handlePressIn = useCallback(() => {
+    if (reducedMotion) return;
     scale.value = withTiming(0.985, { duration: 120 });
-  }, [scale]);
+  }, [reducedMotion, scale]);
 
   const handlePressOut = useCallback(() => {
+    if (reducedMotion) return;
     scale.value = withSpring(1, { damping: 16, stiffness: 240, mass: 0.7 });
-  }, [scale]);
+  }, [reducedMotion, scale]);
 
   const handlePress = useCallback(() => {
     if (haptic) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
+    if (transitionKey && !reducedMotion && cardRef.current?.measureInWindow) {
+      cardRef.current.measureInWindow((x: number, y: number, width: number, height: number) => {
+        if (width > 0 && height > 0) {
+          setCardTransitionOrigin({ key: transitionKey, x, y, width, height, radius });
+        }
+        onPress?.();
+      });
+      return;
+    }
     onPress?.();
-  }, [haptic, onPress]);
+  }, [haptic, onPress, radius, reducedMotion, transitionKey]);
 
   const shellStyle = [
     styles.shell,
@@ -103,7 +121,7 @@ export function LiquidGlassCard({
         />
         <View style={[styles.rim, { backgroundColor: glass.sheen }]} />
       </View>
-      <View style={[{ padding }, contentStyle]}>{children}</View>
+      <View ref={cardRef} style={[{ padding }, contentStyle]}>{children}</View>
     </Animated.View>
   );
 

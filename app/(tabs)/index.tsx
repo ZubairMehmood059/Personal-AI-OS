@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -566,6 +566,7 @@ export default function HomeScreen() {
             <LiquidGlassCard
               padding={compact ? 10 : 14}
               radius={radii.medium}
+              transitionKey="productivity"
               onPress={() => router.push('/module/productivity')}
               accessibilityLabel={`Tasks open: ${taskCounts.open}, ${taskCounts.done} done`}
             >
@@ -599,6 +600,7 @@ export default function HomeScreen() {
             <LiquidGlassCard
               padding={compact ? 10 : 14}
               radius={radii.medium}
+              transitionKey="finance"
               onPress={() => router.push('/module/finance')}
               accessibilityLabel={`Net balance ${formatCurrency(financeTotals.totalBalance)}`}
             >
@@ -632,6 +634,7 @@ export default function HomeScreen() {
             <LiquidGlassCard
               padding={compact ? 10 : 14}
               radius={radii.medium}
+              transitionKey="automation"
               onPress={() => router.push('/module/automation')}
               accessibilityLabel={`Automations active: ${automationSummary.active}`}
             >
@@ -812,6 +815,7 @@ export default function HomeScreen() {
         <LiquidGlassCard
           padding={spacing.lg}
           radius={radii.large}
+          transitionKey="finance"
           onPress={() => router.push('/module/finance')}
           accessibilityLabel={`Financial snapshot. Balance ${formatCurrency(financeTotals.totalBalance, {
             decimals: true,
@@ -846,6 +850,7 @@ export default function HomeScreen() {
             <LiquidGlassCard
               padding={spacing.md}
               radius={radii.medium}
+              transitionKey="study"
               onPress={() => router.push('/module/study')}
               accessibilityLabel={`Academic Pulse: ${Math.round(
                 studySummary.academicPulse * 100,
@@ -879,6 +884,7 @@ export default function HomeScreen() {
             <LiquidGlassCard
               padding={spacing.md}
               radius={radii.medium}
+              transitionKey="career"
               onPress={() => router.push('/module/career')}
               accessibilityLabel={`Career Goal: ${Math.round(
                 careerSummary.goalProgress * 100,

@@ -1,5 +1,6 @@
 export { LiquidGlassBackground } from './LiquidGlassBackground';
 export { LiquidGlassCard } from './LiquidGlassCard';
+export { GlassTransitionContainer, StaggeredEntrance } from './GlassTransition';
 export {
   GlassPrimaryButton,
   GlassOutlinedButton,

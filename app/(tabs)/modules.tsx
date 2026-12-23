@@ -15,6 +15,7 @@ import {
 import {
   GlassPillBadge,
   LiquidGlassCard,
+  StaggeredEntrance,
   StatusDotBadge,
 } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
@@ -275,17 +276,19 @@ export default function ModulesScreen() {
 
       {/* M2–M7 grid */}
       <View style={styles.grid}>
-        {otherModules.map((module) => {
+        {otherModules.map((module, index) => {
           const Icon = MODULE_ICONS[module.id];
           const snapshot = snapshots[module.id];
           return (
-            <View
+            <StaggeredEntrance
               key={module.id}
+              index={index}
               style={[styles.gridCell, tablet && styles.gridCellTablet]}
             >
               <LiquidGlassCard
                 padding={spacing.md}
                 radius={radii.medium}
+                transitionKey={module.id}
                 onPress={() => router.push(module.route)}
                 accessibilityLabel={`Open ${module.fullName}, ${snapshot.metric}`}
                 style={styles.tileCard}
@@ -341,7 +344,7 @@ export default function ModulesScreen() {
                   <ChevronRight size={16} color={colors.mutedText} strokeWidth={2} />
                 </View>
               </LiquidGlassCard>
-            </View>
+            </StaggeredEntrance>
           );
         })}
       </View>
