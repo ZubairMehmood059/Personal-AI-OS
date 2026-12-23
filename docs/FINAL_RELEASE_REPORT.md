@@ -109,3 +109,46 @@
 - Scores: **Performance 37 / Accessibility 100 / Best Practices 100 / SEO 82**
 - Metrics: FCP 0.65s, LCP 8.15s, TBT 5.53s, CLS 0.01, Speed Index 8.61s, TTI 11.87s.
 - Issues: heavy JS bundle/main-thread work, LCP/TBT/TTI under mobile throttling, missing meta description/robots/source-map/cache/font optimizations. No code changes applied to avoid destabilizing; see `docs/PERFORMANCE_AUDIT.md`.
+
+## I. Performance optimization pass (2026-12-23, post-release quality mission)
+
+- Scope: Expo web `/welcome` performance audit/optimization in `D:\p` (no backend/auth/security changes, no push/commit).
+- Profiling command: `npx expo export --platform web --source-maps --output-dir dist-web-prof` + sourcemap section analysis (`D:\Temp\opencode\sme.py`).
+- Evidence: `lucide-react-native` was the largest common-bundle contributor (1672.2 KB source-content proxy; 15,118 dist files). Skia/CanvasKit already web-split and not in common bundle.
+- Fixes (kept): replaced 29 lucide barrel imports with per-icon deep imports (`lucide-react-native/dist/esm/icons/*.mjs`) + TS declaration `src/types/lucide-icon-modules.d.ts`; web font render not blocked on font download (`app/_layout.tsx`); welcome envelope mount animation disabled on web (`AuthEnvelope.tsx`); direct glass imports on welcome path; web meta description/theme color in `app.config.ts`.
+- Build/verification commands: `npm run typecheck` PASS; `npm run audit:design-system` PASS; `npx expo export --platform web --output-dir dist-web-perf2` PASS; Playwright smoke `/welcome` no console/page errors.
+- Lighthouse (same config, 3 runs, median): before this fix median Perf **33** / LCP 12.62s / TBT 7.58s / SI 9.97s / TTI 13.53s / CLS 0.0097 / SEO 82. After fix median Perf **40** / LCP 5.88s / TBT 4.48s / SI 6.15s / TTI 10.48s / CLS 0 / SEO 91 (A11y 100, BP 100).
+- Bundle: common JS 3,771,610 B -> **1,465,216 B** (-2,306,394 B), entry 1,143,599 B unchanged (total initial JS -46.9%).
+- Result: **improved, but target 80+ not achieved**. Remaining bottleneck is architectural RN Web/Reanimated/Gesture Handler/navigation runtime under mobile throttling.
+- Android regression status: no native Android/Gradle/Kotlin code changed; icon deep `.mjs` imports not runtime-tested on Android in this session (typecheck/export passed). No push/commit.
+
+## J. Release-readiness verification (2026-12-23, post-perf, no commit/push)
+
+### Stage 1 - Git/GitHub
+- Branch `master`, local HEAD = origin/master = `c7a2e9eafff20b6ebcbac169f95b2f0637f5ded6` (match). No history rewrite.
+- Working tree **NOT CLEAN** at verification time: uncommitted local perf-optimization changes (29 icon-import files, `app/_layout.tsx`, `app.config.ts`, `src/components/auth/AuthEnvelope.tsx`, `src/components/auth/AuthScaffold.tsx`, `src/types/lucide-icon-modules.d.ts`, updated docs). No commit/push.
+- Secrets check: gitleaks previously PASS (56 commits, no leaks). Quick diff scan found no secret filenames/patterns. Ignored dirs present (`android/`, `backend/target/`, `deliverables/`, `dist-web-*`).
+
+### Stage 2 - Android release
+- `android/` is gitignored (not in committed HEAD); clean committed-code-only build not possible. Fresh release APK built from current `D:\p` working tree (includes uncommitted perf source/docs changes).
+- Command: `gradlew.bat :app:assembleRelease --console=plain` (Android Studio JBR/JDK17, Android SDK `D:\Android\Sdk`) — **BUILD SUCCESSFUL** (14m 56s).
+- APK: `D:\p\deliverables\Personal-AI-OS-release-debugSigned.apk` (155,733,068 B), SHA-256 `2AC46C6AE0CCD40C550E7352668834696C64323F421773BD9661B3C5C589B4EB`.
+- Metadata (aapt2): `com.aistudio.personalaios.vxkmpq`, v0.1.0 (1), minSdk 24, targetSdk 36.
+- Signing: **debug-signed** (no release keystore; release buildType uses debug signing config; minify disabled). Not Play-release.
+- Install/launch/API connectivity/physical-device test: **NOT TESTED** (no ADB device/emulator attached).
+
+### Stage 3/4 - Functional/backend/security smoke (partial, corrected)
+
+- Local backend health: `GET /api/v1/health` UP (v0.1.0).
+- **Correction (root cause):** the earlier 500s were caused by **wrong smoke-test endpoint paths** (e.g. `/tasks`, `/finance/accounts` as GET, `/assistant/conversations`) and by testing against a **stale running backend jar** (PID 10500, old target jar) not restarted from current source. They were **not confirmed module defects**.
+- Correct endpoint smoke (disposable test user, against running backend): `GET /productivity` 200, `GET /finance` 200, `GET /study` 200, `GET /career` 200, `GET /workspace` 200, `GET /automation` 200, `GET /assistant/threads` not separately rechecked but controller path is `/assistant/threads`; `GET /notifications` 200, `GET /dashboard/summary` 200, `GET /search?q=test` 200, register/me/refresh OK.
+- Wrong-path behavior on stale jar: unmapped paths returned 500. Current source already contains `NoResourceFoundException`/`NoHandlerFoundException` handlers returning 404 (GlobalExceptionHandler) — stale-jar mismatch, not an unfixed source defect.
+- Logout 403 after refresh: reproduced on stale running jar (PID 10500). Current source already sets `/api/v1/auth/logout` permitAll and accepts refresh-token body (`SecurityConfig` + `AuthController`). Likely stale running jar; not reproduced on current source build because local env vars were unavailable to start a second instance and integration tests require Docker/Testcontainers (unavailable).
+- PostgreSQL/Flyway direct verification: not performed (no psql/tooling). UI functional regression, file upload/download E2E, Android API connectivity: not tested (no device).
+
+### Release blockers / unresolved
+- Working tree not clean / perf source changes uncommitted.
+- Android project (`android/`) not tracked in git; release build cannot be reproduced from committed code alone.
+- No release signing keystore (debug-signed release APK only).
+- No physical-device install/launch/regression.
+- Backend runtime verification against *current source* not completed (stale jar running; no Docker/Testcontainers for integration tests; local env vars not available in shell for clean boot). Logout/404 behavior should be re-verified after restarting backend from current source.

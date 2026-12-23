@@ -10,14 +10,12 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  Bell,
-  ChevronRight,
-  Search,
-  ShieldCheck,
-  Trash2,
-  X,
-} from 'lucide-react-native';
+import Bell from 'lucide-react-native/dist/esm/icons/bell.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import Search from 'lucide-react-native/dist/esm/icons/search.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassChip,
@@ -1015,5 +1013,3 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
-
-

@@ -1,24 +1,18 @@
-import React from 'react';
+﻿import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import {
-  LayoutGrid,
-  LogIn,
-  Moon,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sun,
-  UserPlus,
-} from 'lucide-react-native';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid.mjs';
+import LogIn from 'lucide-react-native/dist/esm/icons/log-in.mjs';
+import Moon from 'lucide-react-native/dist/esm/icons/moon.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import SlidersHorizontal from 'lucide-react-native/dist/esm/icons/sliders-horizontal.mjs';
+import Sun from 'lucide-react-native/dist/esm/icons/sun.mjs';
+import UserPlus from 'lucide-react-native/dist/esm/icons/user-plus.mjs';
 
 import { AuthEnvelopeBadge } from '@/components/auth/AuthEnvelope';
 import { AuthScaffold } from '@/components/auth/AuthScaffold';
-import {
-  GlassIconButton,
-  GlassOutlinedButton,
-  GlassPrimaryButton,
-  LiquidGlassCard,
-} from '@/components/glass';
+import { GlassIconButton, GlassOutlinedButton, GlassPrimaryButton } from '@/components/glass/GlassButton';
+import { LiquidGlassCard } from '@/components/glass/LiquidGlassCard';
 import { AiOrb3D } from '@/components/orb/AiOrb3D';
 import { fontFamily, fontSizes, lineHeights, radii, spacing, type, useResponsive, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -53,7 +47,7 @@ export default function WelcomeScreen() {
             minimumFontScale={0.8}
             maxFontSizeMultiplier={1.2}
           >
-            PERSONAL AI OS · v1.0
+            PERSONAL AI OS Â· v1.0
           </Text>
         </View>
         <GlassIconButton

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import { Check, Sparkles } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
 
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { GlassPrimaryButton, LiquidGlassCard } from '@/components/glass';

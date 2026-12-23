@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -11,17 +11,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  ArrowLeft,
-  Plus,
-  Pencil,
-  Trash2,
-  Wallet,
-  TrendingUp,
-  TrendingDown,
-  PiggyBank,
-  X,
-} from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import Wallet from 'lucide-react-native/dist/esm/icons/wallet.mjs';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up.mjs';
+import TrendingDown from 'lucide-react-native/dist/esm/icons/trending-down.mjs';
+import PiggyBank from 'lucide-react-native/dist/esm/icons/piggy-bank.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   AnimatedDonutChart,
@@ -399,7 +397,7 @@ export function FinanceModuleScreen() {
           icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />}
         />
         <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M2 · PERSONAL FINANCE</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M2 Â· PERSONAL FINANCE</Text>
           <Text style={[type.headlineLarge, { color: colors.onSurface }]} numberOfLines={1}>
             Finance
           </Text>
@@ -422,7 +420,7 @@ export function FinanceModuleScreen() {
           <View style={styles.syncRow}>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={[type.titleSmall, { color: colors.onSurface }]}>
-                {financeLoading ? 'Loading finance data…' : syncStatus === 'syncing' ? 'Syncing finance changes…' : syncStatus === 'error' ? 'Finance sync issue' : 'Backend synced'}
+                {financeLoading ? 'Loading finance dataâ€¦' : syncStatus === 'syncing' ? 'Syncing finance changesâ€¦' : syncStatus === 'error' ? 'Finance sync issue' : 'Backend synced'}
               </Text>
               <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>
                 {syncError ?? (syncHydrated ? 'Your finance data is loaded from the backend.' : 'Fetching your accounts, transactions, budgets, and goals.')}
@@ -474,7 +472,7 @@ export function FinanceModuleScreen() {
           <View style={styles.sectionHead}>
             <View style={{ flex: 1 }}>
               <Text style={[type.titleMedium, { color: colors.onSurface }]}>Accounts</Text>
-              <Text style={[type.bodySmall, { color: colors.mutedText }]}>{accounts.length} account{accounts.length === 1 ? '' : 's'} • balances stay in sync</Text>
+              <Text style={[type.bodySmall, { color: colors.mutedText }]}>{accounts.length} account{accounts.length === 1 ? '' : 's'} â€¢ balances stay in sync</Text>
             </View>
             <GlassChip label="Add" selected={false} onPress={openNewAccount} />
           </View>
@@ -613,7 +611,7 @@ export function FinanceModuleScreen() {
                 <View style={styles.txRow}>
                   <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Edit ${tx.title}`} onPress={() => openEditTx(tx)}>
                     <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{tx.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{tx.category} · {tx.dateLabel}</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{tx.category} Â· {tx.dateLabel}</Text>
                   </Pressable>
                   <View style={styles.txRight}>
                     <Text style={[styles.txAmount, { color: tx.type === 'income' ? colors.success : colors.onSurface }]}>{amountLabel(tx)}</Text>
@@ -691,7 +689,7 @@ export function FinanceModuleScreen() {
                     <View style={styles.budgetRow}>
                       <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Edit goal ${g.name}`} onPress={() => openEditGoal(g)}>
                         <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{g.name}</Text>
-                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{formatCurrency(g.saved)} / {formatCurrency(g.target)} · {Math.round(ratio * 100)}%</Text>
+                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{formatCurrency(g.saved)} / {formatCurrency(g.target)} Â· {Math.round(ratio * 100)}%</Text>
                       </Pressable>
                       <View style={styles.txActions}>
                         <GlassIconButton accessibilityLabel={`Edit goal ${g.name}`} size={40} onPress={() => openEditGoal(g)} icon={<Pencil size={15} color={colors.mutedText} strokeWidth={2} />} />
@@ -851,7 +849,7 @@ export function FinanceModuleScreen() {
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
             </View>
             <View style={styles.sheetContent}>
-              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete “{confirmDelete?.label}”? This action can’t be undone.</Text>
+              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete â€œ{confirmDelete?.label}â€? This action canâ€™t be undone.</Text>
               <View style={styles.sheetActions}>
                 <GlassOutlinedButton label="Cancel" onPress={() => setConfirmDelete(null)} />
                 <GlassPrimaryButton label="Delete" onPress={confirmDeleteNow} />
@@ -879,7 +877,7 @@ function TransactionRow({ tx, onPress }: { tx: FinanceTransaction; onPress: () =
     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${tx.title}`} onPress={onPress} style={styles.txRow}>
       <View style={{ flex: 1 }}>
         <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{tx.title}</Text>
-        <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{tx.category} · {tx.dateLabel}</Text>
+        <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{tx.category} Â· {tx.dateLabel}</Text>
       </View>
       <Text style={[styles.txAmount, { color: tx.type === 'income' ? colors.success : colors.onSurface }]}>{amountLabel(tx)}</Text>
     </Pressable>

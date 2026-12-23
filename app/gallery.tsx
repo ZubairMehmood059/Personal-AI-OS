@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Redirect } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import { ArrowLeft, Check, Plus } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
 
 import {
   AnimatedDonutChart,

@@ -1,7 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bell, CheckCheck, ExternalLink, RefreshCw, Trash2, Undo2 } from 'lucide-react-native';
+import Bell from 'lucide-react-native/dist/esm/icons/bell.mjs';
+import CheckCheck from 'lucide-react-native/dist/esm/icons/check-check.mjs';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link.mjs';
+import RefreshCw from 'lucide-react-native/dist/esm/icons/refresh-cw.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import Undo2 from 'lucide-react-native/dist/esm/icons/undo-2.mjs';
 
 import { GlassChip, GlassIconButton, GlassPillBadge, LiquidGlassCard } from '@/components/glass';
 import { Screen } from '@/components/layout/Screen';
@@ -259,7 +264,7 @@ export default function ActivityScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.primary} />}
       >
         {loading ? (
-          <LiquidGlassCard padding={spacing.lg} radius={radii.medium}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>Loading…</Text></LiquidGlassCard>
+          <LiquidGlassCard padding={spacing.lg} radius={radii.medium}><Text style={[type.bodyMedium, { color: colors.mutedText }]}>Loadingâ€¦</Text></LiquidGlassCard>
         ) : null}
 
         {!loading && !currentViewHasError && view === 'log' ? (
@@ -289,7 +294,7 @@ export default function ActivityScreen() {
               <Pressable accessibilityRole="button" disabled={busyId !== null || unreadCount === 0} onPress={() => { void onMarkAllRead(); }}>
                 <Text style={[type.labelMedium, { color: unreadCount === 0 || busyId !== null ? colors.mutedText : colors.primary }]}>
                   {busyId === 'all'
-                    ? 'Marking read…'
+                    ? 'Marking readâ€¦'
                     : actionFeedback?.kind === 'partial' && unreadCount > 0
                       ? `Retry remaining (${unreadCount})`
                       : 'Mark all read'}
@@ -301,7 +306,7 @@ export default function ActivityScreen() {
                 <View style={{ alignItems: 'flex-start', gap: 8 }}>
                   <Bell size={20} color={colors.mutedText} />
                   <Text style={[type.titleSmall, { color: colors.onSurface }]}>No notifications</Text>
-                  <Text style={[type.bodySmall, { color: colors.mutedText }]}>You’re all caught up. Backend notifications will appear here.</Text>
+                  <Text style={[type.bodySmall, { color: colors.mutedText }]}>Youâ€™re all caught up. Backend notifications will appear here.</Text>
                 </View>
               </LiquidGlassCard>
             ) : (

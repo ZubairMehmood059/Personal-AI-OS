@@ -1,20 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  ArrowLeft,
-  Briefcase,
-  CheckCircle2,
-  Circle,
-  Pencil,
-  Plus,
-  Sparkles,
-  Trash2,
-  TrendingUp,
-  X,
-} from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/check-circle-2.mjs';
+import Circle from 'lucide-react-native/dist/esm/icons/circle.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassChip,
@@ -454,7 +452,7 @@ export function CareerModuleScreen() {
 
   const shortcutBits = [
     quick
-      ? `Quick action · ${
+      ? `Quick action Â· ${
           quick === 'new-goal'
             ? 'New goal'
             : quick === 'new-skill'
@@ -466,7 +464,7 @@ export function CareerModuleScreen() {
                   : quick
         }`
       : null,
-    focus ? `Focus · ${focus}` : null,
+    focus ? `Focus Â· ${focus}` : null,
   ].filter((item): item is string => Boolean(item));
 
   const renderPipelineStats = () => (
@@ -506,7 +504,7 @@ export function CareerModuleScreen() {
         />
         <View style={styles.headerCopy}>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>
-            M5 · CAREER & GROWTH
+            M5 Â· CAREER & GROWTH
           </Text>
           <Text
             style={[type.headlineLarge, { color: colors.onSurface }]}
@@ -515,7 +513,7 @@ export function CareerModuleScreen() {
             Career &amp; Growth
           </Text>
           <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>
-            Module 5 · Goals, Skills, Portfolio &amp; Jobs
+            Module 5 Â· Goals, Skills, Portfolio &amp; Jobs
           </Text>
         </View>
         <GlassIconButton
@@ -536,7 +534,7 @@ export function CareerModuleScreen() {
         >
           <Text style={[styles.eyebrow, { color: colors.primary }]}>SHORTCUT RECEIVED</Text>
           <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>
-            {shortcutBits.join('  ·  ')}
+            {shortcutBits.join('  Â·  ')}
           </Text>
         </LiquidGlassCard>
       ) : null}
@@ -572,7 +570,7 @@ export function CareerModuleScreen() {
               {CAREER.trajectoryTitle}
             </Text>
             <Text style={[type.bodyMedium, { color: colors.mutedText, marginTop: 4 }]}>
-              {`${summary.interviewing} active interview${summary.interviewing === 1 ? '' : 's'} · ${summary.offers} offer${summary.offers === 1 ? '' : 's'} received`}
+              {`${summary.interviewing} active interview${summary.interviewing === 1 ? '' : 's'} Â· ${summary.offers} offer${summary.offers === 1 ? '' : 's'} received`}
             </Text>
             <View style={styles.trajectoryRow}>
               <GlassPillBadge
@@ -620,7 +618,7 @@ export function CareerModuleScreen() {
                         style={[type.bodySmall, { color: colors.mutedText }]}
                         numberOfLines={2}
                       >
-                        {[goal.focus, goal.horizon].filter(Boolean).join(' · ')}
+                        {[goal.focus, goal.horizon].filter(Boolean).join(' Â· ')}
                       </Text>
                     </View>
                     <Text style={[styles.percent, { color: colors.primary }]}>
@@ -659,7 +657,7 @@ export function CareerModuleScreen() {
                 Roadmap Milestones
               </Text>
               <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                {roadmapDone} of {roadmap.length} complete · {Math.round(roadmapProgress * 100)}%
+                {roadmapDone} of {roadmap.length} complete Â· {Math.round(roadmapProgress * 100)}%
               </Text>
             </View>
             <GlassChip
@@ -775,7 +773,7 @@ export function CareerModuleScreen() {
                   <Text style={[type.bodySmall, { color: colors.mutedText, marginTop: 4 }]}>
                     {[application.role, application.nextStep, application.activityDate]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(' Â· ')}
                   </Text>
                 </LiquidGlassCard>
               ))}
@@ -820,7 +818,7 @@ export function CareerModuleScreen() {
                   Skill proficiency
                 </Text>
                 <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                  {skills.length} skills tracked · Average {Math.round(averageProficiency * 100)}%
+                  {skills.length} skills tracked Â· Average {Math.round(averageProficiency * 100)}%
                 </Text>
               </View>
               <GlassChip
@@ -1054,7 +1052,7 @@ export function CareerModuleScreen() {
                   >
                     {[application.nextStep, application.activityDate, application.updatedLabel]
                       .filter(Boolean)
-                      .join(' · ')}
+                      .join(' Â· ')}
                   </Text>
                   <View style={styles.cardActionRow}>
                     <Text style={[type.labelSmall, { color: colors.primary }]}>
@@ -1189,7 +1187,7 @@ export function CareerModuleScreen() {
           label="Tech stack"
           value={projectStack}
           onChangeText={setProjectStack}
-          placeholder="React Native · Expo · Spring Boot"
+          placeholder="React Native Â· Expo Â· Spring Boot"
         />
         {projectError ? (
           <Text style={[type.bodySmall, { color: colors.error }]}>{projectError}</Text>

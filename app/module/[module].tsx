@@ -2,15 +2,13 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  ArrowLeft,
-  Briefcase,
-  GraduationCap,
-  ListChecks,
-  Wallet,
-  Workflow,
-  Zap,
-} from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import ListChecks from 'lucide-react-native/dist/esm/icons/list-checks.mjs';
+import Wallet from 'lucide-react-native/dist/esm/icons/wallet.mjs';
+import Workflow from 'lucide-react-native/dist/esm/icons/workflow.mjs';
+import Zap from 'lucide-react-native/dist/esm/icons/zap.mjs';
 
 import {
   GlassDivider,

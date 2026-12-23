@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -8,18 +8,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AudioLines,
-  Check,
-  ChevronRight,
-  FileText,
-  Paperclip,
-  Plus,
-  ShieldCheck,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from 'lucide-react-native';
+import AudioLines from 'lucide-react-native/dist/esm/icons/audio-lines.mjs';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Paperclip from 'lucide-react-native/dist/esm/icons/paperclip.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import SlidersHorizontal from 'lucide-react-native/dist/esm/icons/sliders-horizontal.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassIconButton,
@@ -62,7 +60,7 @@ export interface ThreadDrawerProps {
 
 function getThreadPreview(thread: AssistantThread): string {
   const last = thread.messages[thread.messages.length - 1];
-  if (!last) return 'No messages yet — start a new prompt.';
+  if (!last) return 'No messages yet â€” start a new prompt.';
   return last.text.replace(/\s+/g, ' ').trim();
 }
 
@@ -107,10 +105,10 @@ export function ThreadDrawer({
         >
           <View style={styles.sheetHeader}>
             <View style={styles.sheetHeaderCopy}>
-              <Text style={[styles.eyebrow, { color: colors.primary }]}>M1 · ASSISTANT</Text>
+              <Text style={[styles.eyebrow, { color: colors.primary }]}>M1 Â· ASSISTANT</Text>
               <Text style={[type.headlineSmall, { color: colors.onSurface }]}>Conversations</Text>
               <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-                {threads.length} thread{threads.length === 1 ? '' : 's'} · stored locally
+                {threads.length} thread{threads.length === 1 ? '' : 's'} Â· stored locally
               </Text>
             </View>
             <GlassIconButton
@@ -172,7 +170,7 @@ export function ThreadDrawer({
                       ) : null}
                     </View>
                     <Text style={[type.labelSmall, { color: colors.primary }]}>
-                      {thread.updatedLabel} · {messageCount} message{messageCount === 1 ? '' : 's'}
+                      {thread.updatedLabel} Â· {messageCount} message{messageCount === 1 ? '' : 's'}
                     </Text>
                     <Text
                       style={[type.bodySmall, { color: colors.mutedText }]}
@@ -200,7 +198,7 @@ export function ThreadDrawer({
           </ScrollView>
 
           <View style={styles.drawerFooter}>
-            <GlassPillBadge label="LOCAL PREVIEW · NO PROVIDER" tone="accent" />
+            <GlassPillBadge label="LOCAL PREVIEW Â· NO PROVIDER" tone="accent" />
             <Text style={[type.labelSmall, { color: colors.mutedText }]}>
               Backend streaming arrives with M1 endpoints.
             </Text>
@@ -354,8 +352,8 @@ export function AttachmentPickerSheet({
                             style={[type.bodySmall, { color: colors.mutedText }]}
                             numberOfLines={1}
                           >
-                            {getWorkspaceFolderName(folders, document.folderId)} ·{' '}
-                            {formatRelativeTime(document.updatedAt)} · {document.sizeLabel}
+                            {getWorkspaceFolderName(folders, document.folderId)} Â·{' '}
+                            {formatRelativeTime(document.updatedAt)} Â· {document.sizeLabel}
                           </Text>
                         </View>
                         <ChevronRight size={16} color={colors.mutedText} strokeWidth={2} />
@@ -440,10 +438,10 @@ export function VoiceCaptureModal({
               <View style={styles.sheetHeader}>
                 <View style={styles.sheetHeaderCopy}>
                   <Text style={[styles.eyebrow, { color: colors.primary }]}>
-                    VOICE CAPTURE · LOCAL PREVIEW
+                    VOICE CAPTURE Â· LOCAL PREVIEW
                   </Text>
                   <Text style={[type.titleLarge, { color: colors.onSurface }]}>
-                    {ready ? 'Transcript ready' : 'Listening…'}
+                    {ready ? 'Transcript ready' : 'Listeningâ€¦'}
                   </Text>
                 </View>
                 <GlassIconButton
@@ -476,7 +474,7 @@ export function VoiceCaptureModal({
                 <AudioLines size={17} color={colors.primary} strokeWidth={2.1} />
                 {ready ? (
                   <Text style={[type.bodyMedium, styles.transcriptText, { color: colors.onSurface }]}>
-                    “{VOICE_PREVIEW_TRANSCRIPT}”
+                    â€œ{VOICE_PREVIEW_TRANSCRIPT}â€
                   </Text>
                 ) : (
                   <View style={styles.transcriptLoading}>
@@ -573,7 +571,7 @@ export function AssistantPreferencesSheet({
                 </View>
                 <View style={styles.sheetHeaderCopy}>
                   <Text style={[styles.eyebrow, { color: colors.primary }]}>
-                    M1 · ASSISTANT
+                    M1 Â· ASSISTANT
                   </Text>
                   <Text style={[type.titleLarge, { color: colors.onSurface }]}>
                     Assistant preferences

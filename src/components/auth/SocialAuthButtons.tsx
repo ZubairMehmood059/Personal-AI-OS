@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { AlertCircle } from 'lucide-react-native';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
 
 import { getSessionMode } from '@/services/session';
 import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';

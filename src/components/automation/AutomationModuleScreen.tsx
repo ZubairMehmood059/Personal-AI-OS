@@ -1,28 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Eye,
-  Pencil,
-  Play,
-  Plus,
-  ShieldCheck,
-  ShieldOff,
-  Sparkles,
-  Timer,
-  Trash2,
-  Undo2,
-  Workflow,
-  X,
-} from 'lucide-react-native';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/check-circle-2.mjs';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import ChevronUp from 'lucide-react-native/dist/esm/icons/chevron-up.mjs';
+import Eye from 'lucide-react-native/dist/esm/icons/eye.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Play from 'lucide-react-native/dist/esm/icons/play.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import ShieldOff from 'lucide-react-native/dist/esm/icons/shield-off.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Timer from 'lucide-react-native/dist/esm/icons/timer.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import Undo2 from 'lucide-react-native/dist/esm/icons/undo-2.mjs';
+import Workflow from 'lucide-react-native/dist/esm/icons/workflow.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassIconButton,
@@ -265,7 +263,7 @@ export function AutomationModuleScreen() {
     setBuilderError(null);
     setFeedback({
       tone: 'info',
-      text: `Loaded “${template.name}” into the 3-step Builder. Review WHEN, IF and THEN, then create the rule.`,
+      text: `Loaded â€œ${template.name}â€ into the 3-step Builder. Review WHEN, IF and THEN, then create the rule.`,
     });
     setTab('builder');
   }, []);
@@ -332,7 +330,7 @@ export function AutomationModuleScreen() {
     setFeedback({
       workflowId: created.id,
       tone: 'success',
-      text: `Created “${created.name}”. Toggle its scopes to test the Zero-Trust guard, then run it.`,
+      text: `Created â€œ${created.name}â€. Toggle its scopes to test the Zero-Trust guard, then run it.`,
     });
     resetBuilder();
     setTab('active');
@@ -355,7 +353,7 @@ export function AutomationModuleScreen() {
   const bannerText = feedback
     ? feedback.text
     : pendingUndo
-      ? `Undo available · ${pendingUndo.workflowName}: ${pendingUndo.summary}`
+      ? `Undo available Â· ${pendingUndo.workflowName}: ${pendingUndo.summary}`
       : null;
   const bannerColor =
     bannerTone === 'error'
@@ -386,7 +384,7 @@ export function AutomationModuleScreen() {
           icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />}
         />
         <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M7 · AUTOMATION</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M7 Â· AUTOMATION</Text>
           <Text
             style={[type.headlineLarge, { color: colors.onSurface }]}
             numberOfLines={2}
@@ -394,7 +392,7 @@ export function AutomationModuleScreen() {
             Automation Engine
           </Text>
           <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>
-            Module 7 · Permitted Agent
+            Module 7 Â· Permitted Agent
           </Text>
         </View>
         <GlassIconButton
@@ -618,7 +616,7 @@ export function AutomationModuleScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>
-                  {`STEP ${builderStep + 1} OF 3 · ${BUILDER_STEPS[builderStep]!.label}`}
+                  {`STEP ${builderStep + 1} OF 3 Â· ${BUILDER_STEPS[builderStep]!.label}`}
                 </Text>
                 <Text style={[type.titleLarge, { color: colors.onSurface }]}>
                   Visual Rule Builder
@@ -730,7 +728,7 @@ export function AutomationModuleScreen() {
                   {AUTOMATION_ACTIONS.map((option) => {
                     const permissionLabels = option.permissions
                       .map((permission) => getPermissionMeta(permission).label)
-                      .join(' · ');
+                      .join(' Â· ');
                     return (
                       <BuilderOption
                         key={option.value}
@@ -1035,12 +1033,12 @@ function RuleCard({
       ? colors.warning
       : colors.primary;
   const statusLabel = !workflow.enabled
-    ? 'Paused · Not running'
+    ? 'Paused Â· Not running'
     : missing.length > 0
-      ? `Enabled · ${missing.length} scope${missing.length === 1 ? '' : 's'} missing`
+      ? `Enabled Â· ${missing.length} scope${missing.length === 1 ? '' : 's'} missing`
       : workflow.lastRunAt != null
-        ? `Last run · ${formatRelativeTime(workflow.lastRunAt, now)}`
-        : 'Ready · Never run';
+        ? `Last run Â· ${formatRelativeTime(workflow.lastRunAt, now)}`
+        : 'Ready Â· Never run';
 
   const cooldownRemaining =
     workflow.lastRunAt != null && workflow.cooldownSeconds > 0
@@ -1193,8 +1191,8 @@ function RuleCard({
           <Timer size={13} color={colors.mutedText} strokeWidth={2} />
           <Text style={[type.labelSmall, { color: colors.mutedText }]} numberOfLines={1}>
             {cooldownRemaining > 0
-              ? `Cooldown · ready in ${formatCooldownDuration(cooldownRemaining)}`
-              : `Cooldown · ${formatCooldownDuration(workflow.cooldownSeconds)}`}
+              ? `Cooldown Â· ready in ${formatCooldownDuration(cooldownRemaining)}`
+              : `Cooldown Â· ${formatCooldownDuration(workflow.cooldownSeconds)}`}
           </Text>
         </View>
       </View>

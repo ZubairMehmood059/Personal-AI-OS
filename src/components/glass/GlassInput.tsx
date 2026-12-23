@@ -11,7 +11,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { Search } from 'lucide-react-native';
+import Search from 'lucide-react-native/dist/esm/icons/search.mjs';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,

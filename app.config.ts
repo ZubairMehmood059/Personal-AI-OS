@@ -1,4 +1,4 @@
-import { ExpoConfig, ConfigContext } from 'expo/config';
+﻿import { ExpoConfig, ConfigContext } from 'expo/config';
 
 const BRAND_NAVY = '#091D35';
 
@@ -41,5 +41,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     favicon: './assets/icon.png',
+    name: 'Personal AI OS',
+    shortName: 'Personal AI OS',
+    description: 'A premium AI-powered personal operating system for finance, productivity, study, career, documents, and automation.',
+    themeColor: '#091D35',
   },
 });

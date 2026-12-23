@@ -11,13 +11,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import {
-  Activity,
-  Home,
-  LayoutGrid,
-  Sparkles,
-  UserRound,
-} from 'lucide-react-native';
+import Activity from 'lucide-react-native/dist/esm/icons/activity.mjs';
+import Home from 'lucide-react-native/dist/esm/icons/home.mjs';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import UserRound from 'lucide-react-native/dist/esm/icons/user-round.mjs';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,

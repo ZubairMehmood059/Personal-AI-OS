@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+﻿import React, { useEffect, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -14,7 +14,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { LockKeyhole, Sparkles } from 'lucide-react-native';
+import LockKeyhole from 'lucide-react-native/dist/esm/icons/lock-keyhole.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
 
 import { radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -39,7 +40,7 @@ export function AuthEnvelopeBadge({ onPress, style }: AuthEnvelopeBadgeProps) {
   const floatPhase = useSharedValue(0);
 
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || Platform.OS === 'web') {
       flapOpen.value = 0.25;
       floatPhase.value = 0;
       return;
@@ -153,7 +154,7 @@ export function AuthEnvelopeBadge({ onPress, style }: AuthEnvelopeBadgeProps) {
           </Text>
         </View>
         <Text style={[type.labelSmall, { color: colors.mutedText }]}>
-          Tap envelope · unfolds into your account
+          Tap envelope Â· unfolds into your account
         </Text>
       </View>
     </Pressable>

@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import { ArrowLeft, Mail, MailCheck, SendHorizontal } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Mail from 'lucide-react-native/dist/esm/icons/mail.mjs';
+import MailCheck from 'lucide-react-native/dist/esm/icons/mail-check.mjs';
+import SendHorizontal from 'lucide-react-native/dist/esm/icons/send-horizontal.mjs';
 
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { GlassPrimaryButton, GlassTextField, LiquidGlassCard } from '@/components/glass';

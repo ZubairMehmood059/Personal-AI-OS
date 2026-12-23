@@ -13,14 +13,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import {
-  AlertCircle,
-  History,
-  MessageSquarePlus,
-  SendHorizontal,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react-native';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
+import History from 'lucide-react-native/dist/esm/icons/history.mjs';
+import MessageSquarePlus from 'lucide-react-native/dist/esm/icons/message-square-plus.mjs';
+import SendHorizontal from 'lucide-react-native/dist/esm/icons/send-horizontal.mjs';
+import SlidersHorizontal from 'lucide-react-native/dist/esm/icons/sliders-horizontal.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import { AssistantMessageBubble } from '@/components/assistant/AssistantMessage';
 import {

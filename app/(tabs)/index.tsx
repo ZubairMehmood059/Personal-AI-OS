@@ -1,26 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import {
-  Bell,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  CircleCheck,
-  FileText,
-  GraduationCap,
-  ListTodo,
-  Moon,
-  ReceiptText,
-  Search,
-  Sparkles,
-  Sun,
-  Timer,
-  TrendingUp,
-  Wallet,
-  Zap,
-} from 'lucide-react-native';
+import Bell from 'lucide-react-native/dist/esm/icons/bell.mjs';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import ChevronUp from 'lucide-react-native/dist/esm/icons/chevron-up.mjs';
+import CircleCheck from 'lucide-react-native/dist/esm/icons/circle-check.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import ListTodo from 'lucide-react-native/dist/esm/icons/list-todo.mjs';
+import Moon from 'lucide-react-native/dist/esm/icons/moon.mjs';
+import ReceiptText from 'lucide-react-native/dist/esm/icons/receipt-text.mjs';
+import Search from 'lucide-react-native/dist/esm/icons/search.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Sun from 'lucide-react-native/dist/esm/icons/sun.mjs';
+import Timer from 'lucide-react-native/dist/esm/icons/timer.mjs';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up.mjs';
+import Wallet from 'lucide-react-native/dist/esm/icons/wallet.mjs';
+import Zap from 'lucide-react-native/dist/esm/icons/zap.mjs';
 
 import {
   GlassChip,
@@ -1329,9 +1327,3 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 });
-
-
-
-
-
-

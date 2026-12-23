@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,9 +11,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
 
-import { GlassIconButton, LiquidGlassBackground } from '@/components/glass';
+import { GlassIconButton } from '@/components/glass/GlassButton';
+import { LiquidGlassBackground } from '@/components/glass/LiquidGlassBackground';
 import { getResponsiveLayout, spacing, type } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 

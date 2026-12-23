@@ -1,10 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import {
-  CircleCheck,
-  CircleX,
-  FileText,
-} from 'lucide-react-native';
+import CircleCheck from 'lucide-react-native/dist/esm/icons/circle-check.mjs';
+import CircleX from 'lucide-react-native/dist/esm/icons/circle-x.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
 
 import {
   GlassChip,

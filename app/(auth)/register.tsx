@@ -2,17 +2,15 @@ import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  AlertCircle,
-  ArrowRight,
-  Briefcase,
-  Eye,
-  EyeOff,
-  GraduationCap,
-  LockKeyhole,
-  Mail,
-  UserRound,
-} from 'lucide-react-native';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
+import ArrowRight from 'lucide-react-native/dist/esm/icons/arrow-right.mjs';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import Eye from 'lucide-react-native/dist/esm/icons/eye.mjs';
+import EyeOff from 'lucide-react-native/dist/esm/icons/eye-off.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import LockKeyhole from 'lucide-react-native/dist/esm/icons/lock-keyhole.mjs';
+import Mail from 'lucide-react-native/dist/esm/icons/mail.mjs';
+import UserRound from 'lucide-react-native/dist/esm/icons/user-round.mjs';
 
 import { AuthEnvelopeContainer } from '@/components/auth/AuthEnvelope';
 import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';

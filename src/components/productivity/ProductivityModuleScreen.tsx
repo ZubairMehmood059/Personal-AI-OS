@@ -1,12 +1,23 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  ArrowLeft, Plus, Pencil, Trash2, CheckCircle2, Circle, CalendarDays, Clock, Flame, StickyNote, Target, X, ChevronLeft, ChevronRight,
-} from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/check-circle-2.mjs';
+import Circle from 'lucide-react-native/dist/esm/icons/circle.mjs';
+import CalendarDays from 'lucide-react-native/dist/esm/icons/calendar-days.mjs';
+import Clock from 'lucide-react-native/dist/esm/icons/clock.mjs';
+import Flame from 'lucide-react-native/dist/esm/icons/flame.mjs';
+import StickyNote from 'lucide-react-native/dist/esm/icons/sticky-note.mjs';
+import Target from 'lucide-react-native/dist/esm/icons/target.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
 
 import { CircularProgressRing } from '@/components/charts';
 import {
@@ -213,7 +224,7 @@ export function ProductivityModuleScreen() {
     const items: { id: string; title: string; meta: string; tone: 'accent' | 'warning' | 'success' | 'default' }[] = [];
     for (const t of tasks) {
       const d = dueToDate(t.dueLabel, today);
-      if (d && sameDay(d, day)) items.push({ id: `task-${t.id}`, title: t.title, meta: `${t.time} Â· ${t.priority}`, tone: t.completed ? 'success' : t.priority === 'HIGH' ? 'warning' : 'accent' });
+      if (d && sameDay(d, day)) items.push({ id: `task-${t.id}`, title: t.title, meta: `${t.time} Ã‚Â· ${t.priority}`, tone: t.completed ? 'success' : t.priority === 'HIGH' ? 'warning' : 'accent' });
     }
     for (const r of reminders) {
       const lower = r.meta.toLowerCase();
@@ -221,12 +232,12 @@ export function ProductivityModuleScreen() {
       if (d && sameDay(d, day)) items.push({ id: `rem-${r.id}`, title: r.title, meta: r.meta, tone: 'default' });
     }
     for (const course of getTodaysClasses(studyCourses, day)) {
-      items.push({ id: `class-${course.code}-${isoDate(day)}`, title: `${course.code} ${course.title}`, meta: `${course.schedule} Â· ${course.room}`, tone: 'accent' });
+      items.push({ id: `class-${course.code}-${isoDate(day)}`, title: `${course.code} ${course.title}`, meta: `${course.schedule} Ã‚Â· ${course.room}`, tone: 'accent' });
     }
     for (const block of studyBlocks) {
       const d = dueToDate(block.day, today);
       if (d && sameDay(d, day)) {
-        items.push({ id: `block-${block.id}`, title: `${block.courseCode} Â· ${block.title}`, meta: `${block.time} Â· ${block.durationMin} min`, tone: block.status === 'completed' ? 'success' : 'accent' });
+        items.push({ id: `block-${block.id}`, title: `${block.courseCode} Ã‚Â· ${block.title}`, meta: `${block.time} Ã‚Â· ${block.durationMin} min`, tone: block.status === 'completed' ? 'success' : 'accent' });
       }
     }
     return items;
@@ -243,7 +254,7 @@ export function ProductivityModuleScreen() {
       <View style={styles.header}>
         <GlassIconButton accessibilityLabel="Go back" onPress={() => safeBack('/(tabs)/modules')} icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M3 Â· LIFE & PRODUCTIVITY</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M3 Ã‚Â· LIFE & PRODUCTIVITY</Text>
           <Text style={[type.headlineLarge, { color: colors.onSurface }]} numberOfLines={2}>Productivity</Text>
         </View>
         <GlassIconButton accessibilityLabel="Add item" onPress={() => {
@@ -260,9 +271,9 @@ export function ProductivityModuleScreen() {
         <LiquidGlassCard padding={spacing.md} radius={radii.medium} style={{ borderColor: withAlpha(colors.primary, 0.3), backgroundColor: withAlpha(colors.primary, isDark ? 0.12 : 0.05) }}>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>SHORTCUT RECEIVED</Text>
           <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>
-            {quick ? `Quick action Â· ${quick === 'new-task' ? 'New task' : quick}` : ''}
-            {quick && focus ? '  Â·  ' : ''}
-            {focus ? `Focus Â· ${focus}` : ''}
+            {quick ? `Quick action Ã‚Â· ${quick === 'new-task' ? 'New task' : quick}` : ''}
+            {quick && focus ? '  Ã‚Â·  ' : ''}
+            {focus ? `Focus Ã‚Â· ${focus}` : ''}
           </Text>
         </LiquidGlassCard>
       ) : null}
@@ -272,7 +283,7 @@ export function ProductivityModuleScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={[type.titleSmall, { color: colors.onSurface }]}>
-                {productivityLoading ? 'Loading productivity…' : syncStatus === 'syncing' ? 'Syncing productivity…' : syncStatus === 'error' ? 'Productivity sync issue' : 'Backend synced'}
+                {productivityLoading ? 'Loading productivityâ€¦' : syncStatus === 'syncing' ? 'Syncing productivityâ€¦' : syncStatus === 'error' ? 'Productivity sync issue' : 'Backend synced'}
               </Text>
               <Text style={[type.bodySmall, { color: syncStatus === 'error' ? colors.error : colors.mutedText }]} numberOfLines={3}>
                 {syncError ?? (syncHydrated ? 'Tasks, reminders, routines, notes, and goals are loaded from the backend.' : 'Fetching your productivity data from the server.')}
@@ -326,7 +337,7 @@ export function ProductivityModuleScreen() {
                   </Pressable>
                   <Pressable style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} onPress={() => openEditTask(task)}>
                     <Text style={[type.titleSmall, { color: colors.onSurface, textDecorationLine: task.completed ? 'line-through' : 'none', opacity: task.completed ? 0.6 : 1 }]} numberOfLines={2}>{task.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{task.dueLabel} Â· {task.time}{task.courseCode ? ` Â· ${task.courseCode}` : ''}</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{task.dueLabel} Ã‚Â· {task.time}{task.courseCode ? ` Ã‚Â· ${task.courseCode}` : ''}</Text>
                   </Pressable>
                   <GlassPillBadge label={task.priority} tone={priorityTone(task.priority) as any} />
                 </View>
@@ -429,7 +440,7 @@ export function ProductivityModuleScreen() {
                       <View style={[styles.routineIcon, { backgroundColor: withAlpha(colors.primary, isDark ? 0.18 : 0.1) }]}><Flame size={16} color={colors.primary} strokeWidth={2} /></View>
                       <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`} onPress={() => openEntry('productivityRoutines', r)}>
                         <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{r.title}</Text>
-                        <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{meta}{doneToday ? ' â€¢ done today' : ''}</Text>
+                        <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{meta}{doneToday ? ' Ã¢â‚¬Â¢ done today' : ''}</Text>
                       </Pressable>
                       <GlassChip label={doneToday ? 'Done' : 'Mark done'} selected={doneToday} onPress={() => { if (!doneToday) markRoutineDoneToday(r.id, isoDate(today)); }} />
                       <GlassIconButton accessibilityLabel={`Delete ${r.title}`} size={34} onPress={() => setConfirmDelete({ kind: 'entry', list: 'productivityRoutines', id: r.id, label: r.title })} icon={<Trash2 size={14} color={colors.error} strokeWidth={2} />} />
@@ -545,7 +556,7 @@ export function ProductivityModuleScreen() {
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
             </View>
             <View style={styles.sheetContent}>
-              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete â€œ{confirmDelete?.label}â€? This action canâ€™t be undone.</Text>
+              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete Ã¢â‚¬Å“{confirmDelete?.label}Ã¢â‚¬Â? This action canÃ¢â‚¬â„¢t be undone.</Text>
               <View style={styles.sheetActions}>
                 <GlassOutlinedButton label="Cancel" onPress={() => setConfirmDelete(null)} />
                 <GlassPrimaryButton label="Delete" onPress={confirmDeleteNow} />
@@ -648,8 +659,3 @@ const styles = StyleSheet.create({
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },
 });
-
-
-
-
-

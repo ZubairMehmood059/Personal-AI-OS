@@ -1,4 +1,4 @@
-import 'react-native-gesture-handler';
+﻿import 'react-native-gesture-handler';
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -120,7 +120,8 @@ export default function RootLayout() {
 
   const fontsReady = fontsLoaded || fontError != null;
   const hydrationReady = (themeHydrated && workspaceHydrated && authReady) || hydrationTimedOut;
-  const ready = fontsReady && hydrationReady;
+  // On web, do not block first paint/LCP on font download; fall back to system fonts.
+  const ready = (Platform.OS === 'web' ? true : fontsReady) && hydrationReady;
 
   useEffect(() => {
     if (!ready) return;

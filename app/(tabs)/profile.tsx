@@ -2,15 +2,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
-import {
-  Check,
-  ChevronRight,
-  CircleQuestionMark,
-  LogOut,
-  ShieldCheck,
-  Sparkles,
-  UserCog,
-} from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import CircleQuestionMark from 'lucide-react-native/dist/esm/icons/circle-question-mark.mjs';
+import LogOut from 'lucide-react-native/dist/esm/icons/log-out.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import UserCog from 'lucide-react-native/dist/esm/icons/user-cog.mjs';
 
 import { AssistantPreferencesSheet } from '@/components/assistant/AssistantSheets';
 import {
@@ -363,4 +361,3 @@ const styles = StyleSheet.create({
   divider: { marginHorizontal: spacing.sm },
   about: { alignItems: 'center', gap: 2, paddingTop: spacing.xs },
 });
-

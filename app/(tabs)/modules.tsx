@@ -1,16 +1,14 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import {
-  Briefcase,
-  ChevronRight,
-  FolderKanban,
-  GraduationCap,
-  ListChecks,
-  Sparkles,
-  Wallet,
-  Workflow,
-} from 'lucide-react-native';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right.mjs';
+import FolderKanban from 'lucide-react-native/dist/esm/icons/folder-kanban.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import ListChecks from 'lucide-react-native/dist/esm/icons/list-checks.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Wallet from 'lucide-react-native/dist/esm/icons/wallet.mjs';
+import Workflow from 'lucide-react-native/dist/esm/icons/workflow.mjs';
 
 import {
   GlassPillBadge,

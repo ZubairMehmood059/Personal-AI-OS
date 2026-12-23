@@ -1,9 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import { ArrowLeft, Pencil, Trash2, ChevronDown, ChevronUp, BookOpen, Clock, Pause, X, Sparkles } from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down.mjs';
+import ChevronUp from 'lucide-react-native/dist/esm/icons/chevron-up.mjs';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open.mjs';
+import Clock from 'lucide-react-native/dist/esm/icons/clock.mjs';
+import Pause from 'lucide-react-native/dist/esm/icons/pause.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
 
 import { CircularProgressRing } from '@/components/charts';
 import { GlassChip, GlassIconButton, GlassPillBadge, GlassProgressBar, GlassSegmentedControl, GlassTextField, LiquidGlassCard, GlassPrimaryButton, GlassOutlinedButton, SkeletonGlassBlock } from '@/components/glass';
@@ -164,7 +173,7 @@ export function StudyModuleScreen() {
   const saveAssignment = () => {
     if (!assignmentTitle.trim()) { setAssignmentError('Title is required.'); return; }
     const progress = Math.max(0, Math.min(100, Number(assignmentProgress))) / 100;
-    const payload = { title: assignmentTitle, courseCode: assignmentCourse || 'COURSE', dueLabel: assignmentDue || 'TBD', weight: assignmentWeight || 'â€”', progress };
+    const payload = { title: assignmentTitle, courseCode: assignmentCourse || 'COURSE', dueLabel: assignmentDue || 'TBD', weight: assignmentWeight || 'Ã¢â‚¬â€', progress };
     runMutation(editingAssignment ? 'Assignment updated and queued for sync.' : 'Assignment saved and queued for sync.', () => {
       if (editingAssignment) updateStudyAssignment(editingAssignment.id, payload); else addStudyAssignment(payload);
     });
@@ -202,7 +211,7 @@ export function StudyModuleScreen() {
       <View style={styles.header}>
         <GlassIconButton accessibilityLabel="Go back" onPress={() => safeBack('/(tabs)/modules')} icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M4 Â· STUDY & EDUCATION</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M4 Ã‚Â· STUDY & EDUCATION</Text>
           <Text style={[type.headlineLarge, { color: colors.onSurface }]} numberOfLines={1}>Study</Text>
         </View>
         <GlassIconButton accessibilityLabel="Ask AI about study" onPress={() => askAi('Help me plan my study week around exams')} icon={<Sparkles size={18} color={colors.primary} strokeWidth={2} />} />
@@ -211,7 +220,7 @@ export function StudyModuleScreen() {
       {(quick || focus || courseParam) ? (
         <LiquidGlassCard padding={spacing.md} radius={radii.medium} style={{ borderColor: withAlpha(colors.primary, 0.3), backgroundColor: withAlpha(colors.primary, isDark ? 0.12 : 0.05) }}>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>SHORTCUT RECEIVED</Text>
-          <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>{[quick ? `Quick action Â· ${quick === 'new-study-block' ? 'New study block' : quick}` : null, focus ? `Focus Â· ${focus}` : null, courseParam ? `Course Â· ${courseParam}` : null].filter(Boolean).join('  Â·  ')}</Text>
+          <Text style={[type.bodySmall, { color: colors.onSurface, marginTop: 4 }]}>{[quick ? `Quick action Ã‚Â· ${quick === 'new-study-block' ? 'New study block' : quick}` : null, focus ? `Focus Ã‚Â· ${focus}` : null, courseParam ? `Course Ã‚Â· ${courseParam}` : null].filter(Boolean).join('  Ã‚Â·  ')}</Text>
         </LiquidGlassCard>
       ) : null}
 
@@ -269,8 +278,8 @@ export function StudyModuleScreen() {
               {exams.map((exam) => (
                 <View key={exam.id} style={[styles.examRow, { borderColor: colors.borderSubtle }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{exam.courseCode} Â· {exam.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{exam.dateLabel} Â· {exam.room}</Text>
+                    <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{exam.courseCode} Ã‚Â· {exam.title}</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{exam.dateLabel} Ã‚Â· {exam.room}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={[styles.days, { color: colors.primary }]}>{exam.daysAway}d</Text>
@@ -288,7 +297,7 @@ export function StudyModuleScreen() {
             </View>
             <View style={{ gap: spacing.xs }}>
               {courses.slice(0,2).map((c) => (
-                <Text key={c.code} style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.code} Â· {c.title} Â· {c.grade}</Text>
+                <Text key={c.code} style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.code} Ã‚Â· {c.title} Ã‚Â· {c.grade}</Text>
               ))}
             </View>
           </LiquidGlassCard>
@@ -320,8 +329,8 @@ export function StudyModuleScreen() {
                   <View style={styles.courseRow}>
                     <View style={[styles.courseIcon, { backgroundColor: withAlpha(colors.primary, isDark ? 0.18 : 0.1) }]}><BookOpen size={16} color={colors.primary} strokeWidth={2} /></View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{c.code} Â· {c.title}</Text>
-                      <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.credits} credits Â· {c.schedule} Â· {c.room}</Text>
+                      <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{c.code} Ã‚Â· {c.title}</Text>
+                      <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.credits} credits Ã‚Â· {c.schedule} Ã‚Â· {c.room}</Text>
                       <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>{c.professor}</Text>
                     </View>
                     <GlassPillBadge label={c.grade} tone={c.grade.startsWith('A') ? 'success' : 'warning'} />
@@ -354,7 +363,7 @@ export function StudyModuleScreen() {
                     <Pressable accessibilityRole="button" accessibilityLabel={`Toggle ${a.title}`} onPress={() => setExpanded((p) => ({ ...p, [a.id]: !p[a.id] }))} style={styles.assignmentHead}>
                       <View style={{ flex: 1 }}>
                         <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{a.title}</Text>
-                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{a.courseCode} Â· {a.dueLabel} Â· {a.weight}</Text>
+                        <Text style={[type.bodySmall, { color: colors.mutedText }]}>{a.courseCode} Ã‚Â· {a.dueLabel} Ã‚Â· {a.weight}</Text>
                       </View>
                       <View style={{ alignItems: 'center', gap: 6 }}>
                         <Text style={[type.labelSmall, { color: colors.primary }]}>{Math.round(a.progress * 100)}%</Text>
@@ -369,7 +378,7 @@ export function StudyModuleScreen() {
                         {a.checklist.map((item) => (
                           <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} accessibilityLabel={item.label} onPress={() => toggleAssignmentChecklist(a.id, item.id)} style={styles.checkRow}>
                             <View style={[styles.checkBox, { borderColor: item.done ? colors.success : colors.borderSubtle, backgroundColor: item.done ? withAlpha(colors.success, 0.18) : 'transparent' }]}>
-                              {item.done ? <Text style={{ color: colors.success, fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs }}>âœ“</Text> : null}
+                              {item.done ? <Text style={{ color: colors.success, fontFamily: fontFamily.semibold, fontSize: fontSizes.xs, lineHeight: lineHeights.xs }}>Ã¢Å“â€œ</Text> : null}
                             </View>
                             <Text style={[type.bodyMedium, { color: colors.onSurface, textDecorationLine: item.done ? 'line-through' : 'none', opacity: item.done ? 0.65 : 1, flex: 1 }]}>{item.label}</Text>
                           </Pressable>
@@ -432,7 +441,7 @@ export function StudyModuleScreen() {
                   <Clock size={16} color={colors.primary} strokeWidth={2} />
                   <View style={{ flex: 1 }}>
                     <Text style={[type.titleSmall, { color: colors.onSurface }]} numberOfLines={2}>{b.title}</Text>
-                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{b.courseCode} Â· {b.day} {b.time} Â· {b.durationMin} min</Text>
+                    <Text style={[type.bodySmall, { color: colors.mutedText }]}>{b.courseCode} Ã‚Â· {b.day} {b.time} Ã‚Â· {b.durationMin} min</Text>
                   </View>
                   <GlassPillBadge label={b.status} tone={b.status === 'completed' ? 'success' : 'default'} />
                   <GlassIconButton accessibilityLabel={`Delete ${b.title}`} size={32} onPress={() => setConfirmDelete({ kind:'block', id:b.id, label:b.title })} icon={<Trash2 size={14} color={colors.error} strokeWidth={2} />} />
@@ -449,7 +458,7 @@ export function StudyModuleScreen() {
         <GlassTextField label="Credits" value={courseCredits} onChangeText={setCourseCredits} placeholder="3" keyboardType="decimal-pad" />
         <GlassTextField label="Grade (A, A-, B+...)" value={courseGrade} onChangeText={setCourseGrade} placeholder="A" />
         <GlassTextField label="Professor" value={courseProfessor} onChangeText={setCourseProfessor} placeholder="Dr. Name" />
-        <GlassTextField label="Schedule" value={courseSchedule} onChangeText={setCourseSchedule} placeholder="Mon/Wed â€¢ 10:00 AM" />
+        <GlassTextField label="Schedule" value={courseSchedule} onChangeText={setCourseSchedule} placeholder="Mon/Wed Ã¢â‚¬Â¢ 10:00 AM" />
         <GlassTextField label="Room" value={courseRoom} onChangeText={setCourseRoom} placeholder="Eng-204" />
         {courseError ? <Text style={[type.bodySmall, { color: colors.error }]}>{courseError}</Text> : null}
       </FormSheet>
@@ -457,7 +466,7 @@ export function StudyModuleScreen() {
       <FormSheet visible={assignmentSheetOpen} title={editingAssignment ? 'Edit assignment' : 'Add assignment'} onClose={() => setAssignmentSheetOpen(false)} onSave={saveAssignment} saveLabel={editingAssignment ? 'Save' : 'Add'}>
         <GlassTextField label="Title" value={assignmentTitle} onChangeText={setAssignmentTitle} placeholder="Assignment title" />
         <GlassTextField label="Course code" value={assignmentCourse} onChangeText={setAssignmentCourse} placeholder="SE-302" />
-        <GlassTextField label="Due label" value={assignmentDue} onChangeText={setAssignmentDue} placeholder="Today â€¢ 14:00" />
+        <GlassTextField label="Due label" value={assignmentDue} onChangeText={setAssignmentDue} placeholder="Today Ã¢â‚¬Â¢ 14:00" />
         <GlassTextField label="Weight" value={assignmentWeight} onChangeText={setAssignmentWeight} placeholder="15%" />
         <GlassTextField label="Progress (0-100)" value={assignmentProgress} onChangeText={setAssignmentProgress} placeholder="0" keyboardType="decimal-pad" />
         {assignmentError ? <Text style={[type.bodySmall, { color: colors.error }]}>{assignmentError}</Text> : null}
@@ -467,7 +476,7 @@ export function StudyModuleScreen() {
         <GlassTextField label="Course code" value={examCourse} onChangeText={setExamCourse} placeholder="CS-401" />
         <GlassTextField label="Exam title" value={examTitle} onChangeText={setExamTitle} placeholder="Applied Machine Learning Final" />
         <GlassTextField label="Days away" value={examDaysAway} onChangeText={setExamDaysAway} placeholder="13" keyboardType="decimal-pad" />
-        <GlassTextField label="Date label" value={examDateLabel} onChangeText={setExamDateLabel} placeholder="Dec 28 â€¢ 09:00" />
+        <GlassTextField label="Date label" value={examDateLabel} onChangeText={setExamDateLabel} placeholder="Dec 28 Ã¢â‚¬Â¢ 09:00" />
         <GlassTextField label="Room" value={examRoom} onChangeText={setExamRoom} placeholder="CS-108" />
         <GlassTextField label="Readiness (0-100)" value={examReadiness} onChangeText={setExamReadiness} placeholder="72" keyboardType="decimal-pad" />
         {examError ? <Text style={[type.bodySmall, { color: colors.error }]}>{examError}</Text> : null}
@@ -491,7 +500,7 @@ export function StudyModuleScreen() {
               <Text style={[type.titleLarge, { color: colors.onSurface, flex: 1 }]}>Confirm delete</Text>
             </View>
             <View style={styles.sheetContent}>
-              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete â€œ{confirmDelete?.label}â€? This action canâ€™t be undone.</Text>
+              <Text style={[type.bodyMedium, { color: colors.mutedText }]}>Delete Ã¢â‚¬Å“{confirmDelete?.label}Ã¢â‚¬Â? This action canÃ¢â‚¬â„¢t be undone.</Text>
               <View style={styles.sheetActions}>
                 <GlassOutlinedButton label="Cancel" onPress={() => setConfirmDelete(null)} />
                 <GlassPrimaryButton label="Delete" onPress={confirmDeleteNow} />
@@ -554,4 +563,3 @@ const styles = StyleSheet.create({
   sheetContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm },
 });
-

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -12,21 +12,19 @@ import {
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  FileText,
-  Folder,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react-native';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/check-circle-2.mjs';
+import Download from 'lucide-react-native/dist/esm/icons/download.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Folder from 'lucide-react-native/dist/esm/icons/folder.mjs';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil.mjs';
+import Plus from 'lucide-react-native/dist/esm/icons/plus.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Star from 'lucide-react-native/dist/esm/icons/star.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import Upload from 'lucide-react-native/dist/esm/icons/upload.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassChip,
@@ -1125,4 +1123,3 @@ const styles = StyleSheet.create({
   actionHint: { textAlign: 'center' },
   dangerButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radii.medium, minHeight: 46, paddingHorizontal: spacing.md },
 });
-

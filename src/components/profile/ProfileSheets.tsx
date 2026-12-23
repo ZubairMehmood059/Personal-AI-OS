@@ -10,18 +10,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
-import {
-  Briefcase,
-  Clock,
-  Database,
-  GraduationCap,
-  Layers,
-  LayoutGrid,
-  Mail,
-  ShieldCheck,
-  UserRound,
-  X,
-} from 'lucide-react-native';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import Clock from 'lucide-react-native/dist/esm/icons/clock.mjs';
+import Database from 'lucide-react-native/dist/esm/icons/database.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import Layers from 'lucide-react-native/dist/esm/icons/layers.mjs';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid.mjs';
+import Mail from 'lucide-react-native/dist/esm/icons/mail.mjs';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
+import UserRound from 'lucide-react-native/dist/esm/icons/user-round.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassIconButton,

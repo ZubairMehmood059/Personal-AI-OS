@@ -1,23 +1,21 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import {
-  ArrowLeft,
-  Clock,
-  FileSpreadsheet,
-  FileText,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  History,
-  Presentation,
-  Sparkles,
-  Star,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react-native';
+import ArrowLeft from 'lucide-react-native/dist/esm/icons/arrow-left.mjs';
+import Clock from 'lucide-react-native/dist/esm/icons/clock.mjs';
+import FileSpreadsheet from 'lucide-react-native/dist/esm/icons/file-spreadsheet.mjs';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text.mjs';
+import Folder from 'lucide-react-native/dist/esm/icons/folder.mjs';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open.mjs';
+import FolderPlus from 'lucide-react-native/dist/esm/icons/folder-plus.mjs';
+import History from 'lucide-react-native/dist/esm/icons/history.mjs';
+import Presentation from 'lucide-react-native/dist/esm/icons/presentation.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Star from 'lucide-react-native/dist/esm/icons/star.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
+import Upload from 'lucide-react-native/dist/esm/icons/upload.mjs';
+import X from 'lucide-react-native/dist/esm/icons/x.mjs';
 
 import {
   GlassChip,
@@ -352,7 +350,7 @@ export function WorkspaceModuleScreen() {
   const handleCreatedFolder = useCallback(
     (folderId: string, name: string) => {
       if (tab === 'explorer') setFolderFilter(folderId);
-      showBanner(`Created folder “${name}”.`, 'success');
+      showBanner(`Created folder â€œ${name}â€.`, 'success');
     },
     [showBanner, tab],
   );
@@ -495,8 +493,8 @@ export function WorkspaceModuleScreen() {
     }
     showBanner(
       movedCount > 0
-        ? `Deleted “${name}”. ${movedCount} document${movedCount === 1 ? '' : 's'} moved to “${fallback?.name ?? 'another folder'}”.`
-        : `Deleted empty folder “${name}”.`,
+        ? `Deleted â€œ${name}â€. ${movedCount} document${movedCount === 1 ? '' : 's'} moved to â€œ${fallback?.name ?? 'another folder'}â€.`
+        : `Deleted empty folder â€œ${name}â€.`,
       'success',
     );
   }, [deleteFolder, deleteWorkspaceFolder, documents, folderFilter, folders, showBanner]);
@@ -520,9 +518,9 @@ export function WorkspaceModuleScreen() {
     const movedCount = documents.filter((document) => document.folderId === deleteFolder.id).length;
     const fallback = folders.find((folder) => folder.id !== deleteFolder.id);
     if (movedCount > 0) {
-      return `“${deleteFolder.name}” contains ${movedCount} document${movedCount === 1 ? '' : 's'}. They will be moved to “${fallback?.name ?? 'another folder'}” and keep their favorite and recent status. Only the local folder metadata is removed; original files are not touched.`;
+      return `â€œ${deleteFolder.name}â€ contains ${movedCount} document${movedCount === 1 ? '' : 's'}. They will be moved to â€œ${fallback?.name ?? 'another folder'}â€ and keep their favorite and recent status. Only the local folder metadata is removed; original files are not touched.`;
     }
-    return `“${deleteFolder.name}” is empty. Deleting it removes only the local folder metadata from this device.`;
+    return `â€œ${deleteFolder.name}â€ is empty. Deleting it removes only the local folder metadata from this device.`;
   }, [deleteFolder, documents, folders]);
 
   const renderDocumentCard = (document: WorkspaceDocument) => (
@@ -616,7 +614,7 @@ export function WorkspaceModuleScreen() {
           icon={<ArrowLeft size={19} color={colors.onSurface} strokeWidth={2} />}
         />
         <View style={styles.headerCopy}>
-          <Text style={[styles.eyebrow, { color: colors.primary }]}>M6 · WORKSPACE</Text>
+          <Text style={[styles.eyebrow, { color: colors.primary }]}>M6 Â· WORKSPACE</Text>
           <Text style={[type.headlineLarge, { color: colors.onSurface }]} numberOfLines={2}>
             Digital Workspace
           </Text>
@@ -726,7 +724,7 @@ export function WorkspaceModuleScreen() {
             : documents.length === 0
               ? renderEmptyState(
                   'No documents yet',
-                  'Upload document with the upload button. Files stay on your device—only the name, type, and size metadata are saved locally.',
+                  'Upload document with the upload button. Files stay on your deviceâ€”only the name, type, and size metadata are saved locally.',
                   'Add document',
                   () => openUpload(),
                 )
@@ -821,7 +819,7 @@ export function WorkspaceModuleScreen() {
             : documents.length === 0
               ? renderEmptyState(
                   'No documents yet',
-                  'Add document metadata with the upload button. Files stay on your device—only the name, type, and size metadata are saved locally.',
+                  'Add document metadata with the upload button. Files stay on your deviceâ€”only the name, type, and size metadata are saved locally.',
                   'Add document',
                   () => openUpload(folderFilter),
                 )
@@ -971,7 +969,7 @@ export function WorkspaceModuleScreen() {
         title="Delete document metadata?"
         message={
           deleteDocument
-            ? `“${deleteDocument.title}” will be removed from Workspace along with its favorite and recent history. This removes saved metadata only; the original file on your device is not deleted.`
+            ? `â€œ${deleteDocument.title}â€ will be removed from Workspace along with its favorite and recent history. This removes saved metadata only; the original file on your device is not deleted.`
             : ''
         }
         confirmLabel="Delete metadata"
@@ -1085,11 +1083,11 @@ function DocumentCard({
             {document.title}
           </Text>
           <Text style={[type.bodySmall, { color: colors.mutedText }]} numberOfLines={2}>
-            {folderName} · {document.sizeLabel} · {formatRelativeTime(document.updatedAt)}
+            {folderName} Â· {document.sizeLabel} Â· {formatRelativeTime(document.updatedAt)}
           </Text>
           {metadataOnly ? (
             <Text style={[type.labelSmall, { color: colors.mutedText }]} numberOfLines={2}>
-              Metadata only · file not stored
+              Metadata only Â· file not stored
             </Text>
           ) : null}
         </View>

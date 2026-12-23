@@ -2,16 +2,14 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ArrowUpRight,
-  Briefcase,
-  FolderKanban,
-  GraduationCap,
-  ListChecks,
-  Sparkles,
-  Wallet,
-  Workflow,
-} from 'lucide-react-native';
+import ArrowUpRight from 'lucide-react-native/dist/esm/icons/arrow-up-right.mjs';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase.mjs';
+import FolderKanban from 'lucide-react-native/dist/esm/icons/folder-kanban.mjs';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap.mjs';
+import ListChecks from 'lucide-react-native/dist/esm/icons/list-checks.mjs';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
+import Wallet from 'lucide-react-native/dist/esm/icons/wallet.mjs';
+import Workflow from 'lucide-react-native/dist/esm/icons/workflow.mjs';
 
 import { GlassChip, LiquidGlassCard } from '@/components/glass';
 import type { ModuleId } from '@/data/mock-data';
