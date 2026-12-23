@@ -1,9 +1,9 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
-import { ArrowLeft, Plus, Pencil, Trash2, ChevronDown, ChevronUp, BookOpen, Clock, Play, Pause, RotateCcw, GraduationCap, X, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, Pencil, Trash2, ChevronDown, ChevronUp, BookOpen, Clock, Pause, X, Sparkles } from 'lucide-react-native';
 
 import { CircularProgressRing } from '@/components/charts';
 import { GlassChip, GlassIconButton, GlassPillBadge, GlassProgressBar, GlassSegmentedControl, GlassTextField, LiquidGlassCard, GlassPrimaryButton, GlassOutlinedButton, SkeletonGlassBlock } from '@/components/glass';

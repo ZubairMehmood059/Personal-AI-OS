@@ -41,7 +41,7 @@ import { getSessionMode } from '@/services/session';
 import { getErrorMessage } from '@/api/errors';
 import { createThread, deleteThread, fetchThread, fetchThreads, sendThreadMessage } from '@/api/assistant';
 import { ASSISTANT_TONES, useOnboardingStore, type AssistantToneId } from '@/state/onboarding-store';
-import { fontFamily, layout, radii, spacing, type, withAlpha } from '@/theme';
+import { layout, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const webInputFocusReset =

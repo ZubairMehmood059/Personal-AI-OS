@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { safeBack } from '@/lib/navigation';
 import { ArrowLeft, Check, Plus } from 'lucide-react-native';
 

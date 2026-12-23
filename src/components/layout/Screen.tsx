@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiquidGlassBackground } from '@/components/glass';
-import { getResponsiveLayout, layout, spacing } from '@/theme';
+import { getResponsiveLayout, spacing } from '@/theme';
 
 export interface ScreenProps {
   children: React.ReactNode;

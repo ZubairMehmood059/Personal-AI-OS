@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -57,7 +57,7 @@ import type {
 } from '@/state/workspace-store';
 import { fontFamily, fontSizes, lineHeights, radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
-import { uploadWorkspaceDocument, downloadWorkspaceDocument } from '@/api/workspace';
+import { uploadWorkspaceDocument } from '@/api/workspace';
 import { isBackendSyncEnabled } from '@/repositories/sync-engine';
 import { getErrorMessage } from '@/api/errors';
 import type { DocumentDto } from '@/api/contracts';

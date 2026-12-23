@@ -123,7 +123,7 @@ else pass(`Radius tokens: ${radiusCount} <= 6 (${Object.values(radii).sort((a, b
 if (distinctRadiusCount !== radiusCount) fail('Radius tokens contain duplicate values');
 
 // 3. Source hygiene: no ad-hoc typography/radius values or deprecated tokens
-const styleFiles = [path.join(root, 'App.tsx')];
+const styleFiles = [];
 walkStyleFiles(path.join(root, 'app'), styleFiles);
 walkStyleFiles(path.join(root, 'src'), styleFiles);
 
