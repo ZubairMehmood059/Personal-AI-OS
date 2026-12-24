@@ -6,6 +6,8 @@ import type {
   ThreadDto,
 } from '@/api/contracts';
 
+const ASSISTANT_SEND_TIMEOUT_MS = 90000;
+
 export function fetchThreads(): Promise<ThreadDto[]> {
   return apiRequest<ThreadDto[]>('/assistant/threads');
 }
@@ -33,6 +35,6 @@ export function sendThreadMessage(
 ): Promise<SendMessageResponseDto> {
   return apiRequest<SendMessageResponseDto>(
     `/assistant/threads/${encodeURIComponent(id)}/messages`,
-    { method: 'POST', body },
+    { method: 'POST', body, timeoutMs: ASSISTANT_SEND_TIMEOUT_MS },
   );
 }
