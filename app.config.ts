@@ -16,6 +16,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-font',
     './plugins/withAndroidCmakeShortPath',
     './plugins/withAndroidGradleProperties',
+    './plugins/withAndroidPermissions',
+    './plugins/withAndroidReleaseConfig',
     [
       'expo-splash-screen',
       {
@@ -32,6 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
   android: {
     package: 'com.aistudio.personalaios.vxkmpq',
+    versionCode: 1,
     permissions: ['INTERNET'],
     allowBackup: false,
     adaptiveIcon: {
