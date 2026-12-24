@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Git ref/commit to build (default: a093f94)"
+        description: "Git ref/commit to build (default: master latest)"
         required: false
-        default: "a093f94"
+        default: "master"
 
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          REF="${{ inputs.ref || 'a093f94' }}"
+          REF="${{ inputs.ref || 'master' }}"
           git checkout "$REF"
           echo "Checked out commit:"
           git rev-parse HEAD
