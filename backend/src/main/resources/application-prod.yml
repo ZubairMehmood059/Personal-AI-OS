@@ -8,14 +8,20 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework
+  # Tomcat RemoteIpValve resolves client IP/proto/host only from trusted proxy hops.
+  forward-headers-strategy: native
   max-http-request-header-size: 16KB
   tomcat:
     max-http-form-post-size: 2MB
     max-swallow-size: 2MB
     remoteip:
-      # Trust private reverse-proxy hops (Docker/Caddy); adjust per deployment.
-      internal-proxies: ${TRUSTED_PROXIES:127\\.0\\.0\\.1|::1|10\\..*|172\\.(1[6-9]|2\\d|3[0-1])\\..*|192\\.168\\..*}
+      # Comma-separated CIDR ranges of trusted reverse-proxy hops (Docker/Caddy, PaaS proxy).
+      internal-proxies: '${TRUSTED_PROXIES:10.0.0.0/8, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, fc00::/7, 172.16.0.0/12, ::1/128, 127.0.0.0/8, fe80::/10}'
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+      protocol-header-https-value: https
+      host-header: X-Forwarded-Host
+      port-header: X-Forwarded-Port
   compression:
     enabled: true
 

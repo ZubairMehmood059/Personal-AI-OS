@@ -42,7 +42,7 @@ No public cloud deployment was executed in this batch (no infrastructure authori
 
 - Backend must not be public without HTTPS.
 - Use `deploy/Caddyfile` (or equivalent Nginx/ALB config) to terminate TLS and forward to backend.
-- Set `server.forward-headers-strategy=framework` (prod profile) so Spring understands forwarded proto/host.
+- Set `server.forward-headers-strategy=native` (prod profile) and configure `server.tomcat.remoteip.internal-proxies` via `TRUSTED_PROXIES` (comma-separated CIDR ranges, or Spring override `SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER` for a platform client-IP header such as Fly.io's `Fly-Client-IP`) so Tomcat `RemoteIpValve` honors forwarded proto/host/client-IP headers only from trusted proxy hops. (Updated 2026-12-24; previously used `framework`, which trusted forwarded headers independently of the Tomcat proxy allowlist. See `deliverables/PRODUCTION-DEPLOYMENT-PLAN.md`.)
 - Keep only proxy ports 80/443 public; keep backend and PostgreSQL private.
 
 ## CORS

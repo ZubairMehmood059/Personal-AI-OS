@@ -43,8 +43,9 @@ public class AuthController {
     public AuthResponse google(@Valid @RequestBody GoogleAuthRequest request, HttpServletRequest http) { return authService.googleSignIn(request, clientIp(http)); }
 
     private String clientIp(HttpServletRequest request) {
-        // Use direct remote address only. X-Forwarded-For is trusted only when a deployment
-        // terminates TLS/proxying; configuring that is deployment-specific and out of scope.
+        // In the prod profile, Tomcat's RemoteIpValve resolves X-Forwarded-For only when
+        // the direct peer is a trusted proxy (server.tomcat.remoteip.internal-proxies).
+        // Otherwise this is the direct socket address.
         String ip = request.getRemoteAddr();
         return (ip == null || ip.isBlank()) ? "unknown" : ip.trim();
     }
