@@ -26,10 +26,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || 'a093f94' }}
+          fetch-depth: 0
 
-      - name: Verify commit
+      - name: Checkout target ref
         run: |
+          git checkout "${{ inputs.ref || 'a093f94' }}"
           echo "Checked out commit:"
           git rev-parse HEAD
           git log -1 --oneline
@@ -46,12 +47,14 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.1.12297006"
+          SDK_MGR="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_MGR" ]; then
+            SDK_MGR=$(ls -1 "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          fi
+          yes | "$SDK_MGR" --licenses >/dev/null || true
+          "$SDK_MGR" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.1.12297006"
 
       - name: Install dependencies
         run: npm ci
