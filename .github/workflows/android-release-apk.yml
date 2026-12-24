@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-release-apk:
     name: Build signed release APK
@@ -21,6 +25,7 @@ jobs:
       EXPO_PUBLIC_AUTH_MODE: backend
       # EXPO_PUBLIC_API_BASE_URL intentionally unset: app supports runtime backend URL configuration.
       JAVA_TOOL_OPTIONS: -Xmx4g
+      CI: "true"
 
     steps:
       - name: Checkout
@@ -29,8 +34,11 @@ jobs:
           fetch-depth: 0
 
       - name: Checkout target ref
+        shell: bash
         run: |
-          git checkout "${{ inputs.ref || 'a093f94' }}"
+          set -euo pipefail
+          REF="${{ inputs.ref || 'a093f94' }}"
+          git checkout "$REF"
           echo "Checked out commit:"
           git rev-parse HEAD
           git log -1 --oneline
@@ -47,22 +55,38 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Install Android SDK packages
+      - name: Configure Android SDK
+        shell: bash
         run: |
-          SDK_MGR="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDK_MGR="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDK_MGR" ]; then
-            SDK_MGR=$(ls -1 "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+            SDK_MGR=$(ls -1 "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)
+          fi
+          if [ -z "$SDK_MGR" ] || [ ! -x "$SDK_MGR" ]; then
+            echo "sdkmanager not found under $SDK_ROOT"
+            exit 1
           fi
           yes | "$SDK_MGR" --licenses >/dev/null || true
           "$SDK_MGR" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.1.12297006"
 
       - name: Install dependencies
-        run: npm ci
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
 
       - name: Expo prebuild (Android)
-        run: npx expo prebuild --platform android --no-install
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform android --no-install
 
       - name: Restore release signing (from secrets)
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_STORE_PASSWORD }}
@@ -83,23 +107,39 @@ jobs:
           fi
 
           mkdir -p signing/android
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > signing/android/personal-ai-os-release.keystore
-          cat > signing/android/keystore.properties <<EOF
-          storeFile=signing/android/personal-ai-os-release.keystore
-          storePassword=${ANDROID_KEYSTORE_STORE_PASSWORD}
-          keyAlias=${ANDROID_KEYSTORE_KEY_ALIAS}
-          keyPassword=${ANDROID_KEYSTORE_KEY_PASSWORD}
-          EOF
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > signing/android/personal-ai-os-release.keystore
+          test -s signing/android/personal-ai-os-release.keystore
+
+          {
+            printf 'storeFile=signing/android/personal-ai-os-release.keystore\n'
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEYSTORE_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$ANDROID_KEYSTORE_KEY_PASSWORD"
+          } > signing/android/keystore.properties
+
           chmod 600 signing/android/keystore.properties signing/android/personal-ai-os-release.keystore
-          # Do not print secret values.
           echo "Signing files restored (values not shown)."
 
+      - name: Prepare Android build
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > android/local.properties
+          chmod +x android/gradlew
+
       - name: Build release APK
+        shell: bash
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          ./gradlew --no-daemon assembleRelease
 
       - name: Locate APK
         id: apk
+        shell: bash
         run: |
           set -euo pipefail
           APK_PATH=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -n 1)
@@ -112,25 +152,34 @@ jobs:
           ls -lh "$APK_PATH"
 
       - name: Verify APK signature
+        shell: bash
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+          test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "${{ steps.apk.outputs.apk_path }}"
 
       - name: APK metadata and checksum
+        shell: bash
         run: |
           set -euo pipefail
           APK="${{ steps.apk.outputs.apk_path }}"
           AAPT="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
-          echo "## APK metadata" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Size bytes: $(stat -c%s "$APK")" >> "$GITHUB_STEP_SUMMARY"
-          echo "- SHA256: $(sha256sum "$APK" | awk '{print $1}')" >> "$GITHUB_STEP_SUMMARY"
-          "$AAPT" dump badging "$APK" | grep -E "package:|application-label|versionCode|versionName|native-code" | tee -a "$GITHUB_STEP_SUMMARY" || true
-          sha256sum "$APK" > Personal-AI-OS-FINAL.apk.sha256
+          SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          SIZE=$(stat -c%s "$APK")
+          {
+            echo "## APK metadata"
+            echo ""
+            echo "- Commit: $(git rev-parse HEAD)"
+            echo "- Size bytes: $SIZE"
+            echo "- SHA256: $SHA256"
+            echo "- APK: $APK"
+          } >> "$GITHUB_STEP_SUMMARY"
+          "$AAPT" dump badging "$APK" | grep -E "package:|application-label|versionCode|versionName|native-code|platformBuildVersionName" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          printf '%s  %s\n' "$SHA256" "$(basename "$APK")" > Personal-AI-OS-FINAL.apk.sha256
 
       - name: Prepare deliverable
+        shell: bash
         run: |
           set -euo pipefail
           cp "${{ steps.apk.outputs.apk_path }}" Personal-AI-OS-FINAL.apk
@@ -145,3 +194,4 @@ jobs:
             Personal-AI-OS-FINAL.apk
             Personal-AI-OS-FINAL.apk.sha256
           if-no-files-found: error
+          retention-days: 30
