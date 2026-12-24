@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { configureAuthBridge } from '@/api/client';
-import { getAuthMode } from '@/api/config';
+import { getAuthMode, isBackendApiConfigured } from '@/api/config';
 import { getSettings } from '@/api/users';
 import { CANONICAL_PROFILE } from '@/data/mock-data';
 import { secureStorage, secureStorageKeys } from '@/services/secure-storage';
@@ -68,6 +68,18 @@ export const useAuthStore = create<AuthState>()(
         hydrateInFlight = (async () => {
           set({ status: 'hydrating', error: null });
           try {
+            // Backend mode cannot make authenticated calls without a configured URL.
+            // Let the root gate show setup; do not attempt refresh/network calls.
+            if (getAuthMode() === 'backend' && !isBackendApiConfigured()) {
+              set({
+                status: 'anonymous',
+                accessToken: null,
+                accessTokenExpiresAt: null,
+                error: null,
+              });
+              return;
+            }
+
             const refreshToken = await secureStorage.getItem(secureStorageKeys.refreshToken);
             if (!refreshToken) {
               const persisted = get();

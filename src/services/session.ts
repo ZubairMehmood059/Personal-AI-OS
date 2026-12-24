@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 import { apiRequest, publicRequest, refreshSession } from '@/api/client';
-import { getAuthMode, getApiBaseUrl } from '@/api/config';
+import { getAuthMode, getApiBaseUrl, getConfiguredApiBaseUrl } from '@/api/config';
 import type {
   AuthResponseDto,
   AuthUserDto,
@@ -329,6 +329,12 @@ export const sessionApi: SessionApi =
 
 export const sessionPlatform = {
   os: Platform.OS,
-  apiBaseUrl: getApiBaseUrl(),
+  get apiBaseUrl(): string {
+    try {
+      return getApiBaseUrl();
+    } catch {
+      return getConfiguredApiBaseUrl() ?? 'Not configured';
+    }
+  },
   supportsPersistentSecrets: secureStorage.supportsPersistentSecrets(),
 };
