@@ -6,8 +6,9 @@
  *  - Release signing must use a real release keystore, never debug.keystore.
  *  - Signing credentials come from untracked signing/android/keystore.properties
  *    or PAOS_ANDROID_RELEASE_* environment variables.
- *  - EXPO_PUBLIC_API_BASE_URL is required, must be HTTPS, and must not point
- *    at localhost/emulator addresses.
+ *  - EXPO_PUBLIC_API_BASE_URL is optional at build time (runtime backend URL
+ *    configuration is supported). If provided, it must be HTTPS and must not
+ *    point at localhost/emulator addresses.
  *  - EXPO_PUBLIC_AUTH_MODE=mock is rejected for release builds.
  */
 const { withAppBuildGradle } = require('expo/config-plugins');
@@ -56,9 +57,7 @@ def paosReleaseValidate = {
         errors << 'EXPO_PUBLIC_AUTH_MODE=mock is not allowed for release builds'
     }
     def apiBaseUrl = (System.getenv('EXPO_PUBLIC_API_BASE_URL') ?: '').trim()
-    if (!apiBaseUrl) {
-        errors << 'EXPO_PUBLIC_API_BASE_URL is missing; set it to the HTTPS production API base URL'
-    } else {
+    if (apiBaseUrl) {
         try {
             def uri = new java.net.URI(apiBaseUrl)
             if (uri.scheme == null || !uri.scheme.equalsIgnoreCase('https')) {
@@ -70,6 +69,7 @@ def paosReleaseValidate = {
             errors << 'EXPO_PUBLIC_API_BASE_URL is not a valid absolute URL'
         }
     }
+    // Missing EXPO_PUBLIC_API_BASE_URL is allowed: the app supports secure runtime backend URL configuration.
     if (!errors.isEmpty()) {
         throw new GradleException('Release configuration is invalid:\\n - ' + errors.join('\\n - '))
     }

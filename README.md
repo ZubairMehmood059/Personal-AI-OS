@@ -134,6 +134,21 @@ Copy templates locally (do not commit real `.env` files):
 
 Optional integrations are explicit: SMTP (email), AI provider, S3 storage, Google sign-in (disabled until real verification is configured).
 
+## Backend URL (mobile/runtime)
+
+- The Android app supports **runtime backend URL configuration** (no rebuild needed). On first launch (or Profile > Backend Connection), enter your deployed HTTPS API base URL, e.g. `https://api.your-domain.example/api/v1`.
+- Runtime URL is stored securely on-device. HTTPS is required; localhost/loopback URLs are rejected.
+- Optional: you can preconfigure `EXPO_PUBLIC_API_BASE_URL` at build time.
+- Until a valid backend URL is configured, live API features show a backend-not-configured state (no fake/mock responses).
+
+## AI Assistant (Gemini / OpenAI-compatible)
+
+- AI keys are **server-side only** (backend env). Never put AI keys in the APK or `EXPO_PUBLIC_*`.
+- For Gemini, set on the backend:
+  - `GEMINI_API_KEY=<your-key>` (recommended)
+  - Optional: `AI_PROVIDER=gemini`, `AI_MODEL=gemini-1.5-flash` (override), `AI_BASE_URL` (defaults to Gemini OpenAI-compatible endpoint)
+- If no AI key is configured, non-AI modules still work and Assistant returns a clear "AI not configured" response.
+
 ## Run Locally
 
 ### 1) Start PostgreSQL

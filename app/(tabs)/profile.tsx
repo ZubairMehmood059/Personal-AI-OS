@@ -9,6 +9,7 @@ import LogOut from 'lucide-react-native/dist/esm/icons/log-out.mjs';
 import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check.mjs';
 import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles.mjs';
 import UserCog from 'lucide-react-native/dist/esm/icons/user-cog.mjs';
+import Server from 'lucide-react-native/dist/esm/icons/server.mjs';
 
 import { AssistantPreferencesSheet } from '@/components/assistant/AssistantSheets';
 import {
@@ -228,6 +229,14 @@ export default function ProfileScreen() {
           caption="Personal AI OS Spec & Support"
           accessibilityLabel="Open Help & Architecture"
           onPress={() => setActiveSheet('help')}
+        />
+        <GlassDivider style={styles.divider} />
+        <SettingLink
+          icon={<Server size={19} color={colors.primary} strokeWidth={2.05} />}
+          label="Backend Connection"
+          caption="Set or change the HTTPS API URL"
+          accessibilityLabel="Open Backend Connection"
+          onPress={() => router.push('/backend-setup' as never)}
         />
       </LiquidGlassCard>
 

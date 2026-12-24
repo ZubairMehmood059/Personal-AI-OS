@@ -22,6 +22,8 @@ import { useThemeStore } from '@/state/theme-store';
 import { useWorkspaceStore } from '@/state/workspace-store';
 import { getSessionMode } from '@/services/session';
 import { startBackendWorkspace, stopBackendWorkspace } from '@/repositories/sync-engine';
+import { loadRuntimeApiBaseUrl } from '@/services/backend-config';
+import { getAuthMode, isBackendApiConfigured } from '@/api/config';
 import { fontAssets, getResponsiveLayout } from '@/theme';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -62,6 +64,7 @@ export default function RootLayout() {
     safeHasHydrated(useWorkspaceStore),
   );
   const [authReady, setAuthReady] = useState(false);
+  const [backendConfigReady, setBackendConfigReady] = useState(false);
   const [hydrationTimedOut, setHydrationTimedOut] = useState(false);
   const [veilVisible, setVeilVisible] = useState(true);
   const veilOpacity = useRef(new Animated.Value(1)).current;
@@ -90,6 +93,17 @@ export default function RootLayout() {
 
   useEffect(() => {
     let cancelled = false;
+    void loadRuntimeApiBaseUrl().finally(() => {
+      if (!cancelled) setBackendConfigReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!backendConfigReady) return;
+    let cancelled = false;
     const startAuthHydration = () => {
       if (cancelled) return;
       const current = useAuthStore.getState();
@@ -116,10 +130,10 @@ export default function RootLayout() {
       unsubscribeAuthPersist();
       clearTimeout(authFallback);
     };
-  }, []);
+  }, [backendConfigReady]);
 
   const fontsReady = fontsLoaded || fontError != null;
-  const hydrationReady = (themeHydrated && workspaceHydrated && authReady) || hydrationTimedOut;
+  const hydrationReady = (themeHydrated && workspaceHydrated && authReady && backendConfigReady) || hydrationTimedOut;
   // On web, do not block first paint/LCP on font download; fall back to system fonts.
   const ready = (Platform.OS === 'web' ? true : fontsReady) && hydrationReady;
 
@@ -189,6 +203,8 @@ function RootNavigator() {
   const { width, height } = useWindowDimensions();
   const responsive = getResponsiveLayout(width, height);
   const previousBackendUserIdRef = useRef<string | null>(null);
+  const backendNeedsConfig = getAuthMode() === 'backend' && !isBackendApiConfigured();
+  const isBackendSetupRoute = segments[0] === 'backend-setup';
 
   useEffect(() => {
     if (getSessionMode() !== 'backend') return;
@@ -211,7 +227,11 @@ function RootNavigator() {
   const isOnboardingRoute = inAuthGroup && segments[1] === 'onboarding';
 
   let redirectTo: Href | null = null;
-  if (authStatus !== 'hydrating') {
+  if (backendNeedsConfig) {
+    if (!isBackendSetupRoute) redirectTo = '/backend-setup' as Href;
+  } else if (isBackendSetupRoute) {
+    redirectTo = '/welcome' as Href;
+  } else if (authStatus !== 'hydrating') {
     const authenticated = authStatus === 'authenticated';
     if (!authenticated) {
       if (!inAuthGroup) redirectTo = '/welcome';
