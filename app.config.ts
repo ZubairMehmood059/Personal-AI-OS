@@ -1,4 +1,4 @@
-﻿import { ExpoConfig, ConfigContext } from 'expo/config';
+import { ExpoConfig, ConfigContext } from 'expo/config';
 
 const BRAND_NAVY = '#091D35';
 
@@ -39,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     allowBackup: false,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/monochrome-icon.png',
       backgroundColor: BRAND_NAVY,
     },
   },
