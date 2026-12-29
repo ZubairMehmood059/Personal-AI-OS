@@ -418,8 +418,8 @@ export function PrivacySecuritySheet({ visible, onClose }: PrivacySecuritySheetP
           <View
             style={[
               styles.switchThumb,
+              { backgroundColor: colors.surface, shadowColor: glass.shadow },
               biometricEnabled && styles.switchThumbOn,
-              isDark && styles.switchThumbDark,
             ]}
           />
         </Pressable>
@@ -505,7 +505,7 @@ export function HelpArchitectureSheet({ visible, onClose }: HelpArchitectureShee
         <InfoRow
           icon={<Database size={15} color={colors.primary} strokeWidth={2} />}
           label="Data"
-          value="Local-first preview store · backend APIs connect in Phase 3"
+          value="Spring Boot REST API + PostgreSQL persistence · offline-safe local cache"
         />
       </View>
       <Text style={[type.labelSmall, { color: colors.mutedText }]}>
@@ -650,17 +650,12 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: radii.pill,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
     shadowOpacity: 0.25,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
   switchThumbOn: {
     transform: [{ translateX: 18 }],
-  },
-  switchThumbDark: {
-    backgroundColor: '#F8FAFC',
   },
   infoCard: {
     borderWidth: 1,

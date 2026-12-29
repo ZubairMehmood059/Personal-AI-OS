@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -82,7 +82,7 @@ export function AuthScaffold({
       {keyboard ? (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           {body}
         </KeyboardAvoidingView>

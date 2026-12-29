@@ -48,7 +48,7 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <AuthScaffold contentStyle={styles.content}>
+    <AuthScaffold keyboard contentStyle={styles.content}>
       <AuthHeader title="Forgot Password" onBack={() => safeBack('/login')} />
 
       <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>

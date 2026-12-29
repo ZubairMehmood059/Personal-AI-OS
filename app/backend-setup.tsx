@@ -1,21 +1,28 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/alert-circle.mjs';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/check-circle-2.mjs';
+import Globe from 'lucide-react-native/dist/esm/icons/globe.mjs';
+import Server from 'lucide-react-native/dist/esm/icons/server.mjs';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2.mjs';
 
+import { AuthHeader, AuthScaffold } from '@/components/auth/AuthScaffold';
+import {
+  GlassOutlinedButton,
+  GlassPrimaryButton,
+  GlassTextField,
+  LiquidGlassCard,
+} from '@/components/glass';
 import { getBuildTimeApiBaseUrl, getConfiguredApiBaseUrl, validateReleaseApiBaseUrl } from '@/api/config';
-import { loadRuntimeApiBaseUrl, setRuntimeApiBaseUrl, clearRuntimeApiBaseUrl } from '@/services/backend-config';
-import { spacing, radii, type } from '@/theme';
+import { safeBack } from '@/lib/navigation';
+import { clearRuntimeApiBaseUrl, loadRuntimeApiBaseUrl, setRuntimeApiBaseUrl } from '@/services/backend-config';
+import { radii, spacing, type, withAlpha } from '@/theme';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type TestState = { kind: 'idle' | 'testing' | 'success' | 'error'; message?: string };
@@ -31,7 +38,7 @@ export default function BackendSetupScreen() {
 
   const hint = useMemo(
     () =>
-      'Enter the HTTPS API base URL from your backend deployment (example: https://api.example.com/api/v1). No API keys or secrets are entered here.',
+      'Enter the HTTPS API base URL from your backend deployment (e.g. https://api.example.com/api/v1).',
     [],
   );
 
@@ -66,7 +73,6 @@ export default function BackendSetupScreen() {
       if (!response.ok) {
         throw new Error(`Server responded with HTTP ${response.status}. Check that the URL points to your Personal AI OS backend.`);
       }
-      // Accept JSON health payloads; avoid treating unrelated HTML as success.
       const looksJson = bodyText.trim().startsWith('{') || bodyText.trim().startsWith('[');
       if (!looksJson) {
         throw new Error('URL responded, but not with the expected backend health response. Confirm the /api/v1 base URL.');
@@ -119,105 +125,159 @@ export default function BackendSetupScreen() {
   const canSubmit = value.trim().length > 0 && !saving;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}> 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
-          <Text style={[type.headlineMedium, { color: colors.onSurface }]}>Connect Backend</Text>
+    <AuthScaffold keyboard contentStyle={styles.content}>
+      <AuthHeader title="Connect Backend" onBack={() => safeBack('/welcome')} />
+
+      <LiquidGlassCard padding={spacing.lg} radius={radii.large} contentStyle={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={[type.headlineSmall, { color: colors.onSurface }]}>
+            Server Endpoint
+          </Text>
           <Text style={[type.bodyMedium, { color: colors.mutedText }]}>{hint}</Text>
+        </View>
 
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderRadius: radii.large, padding: spacing.md, gap: spacing.sm }]}> 
-            <Text style={[type.labelMedium, { color: colors.onSurface }]}>Backend API URL</Text>
-            <TextInput
-              value={value}
-              onChangeText={(t) => {
-                setValue(t);
-                if (error) setError(null);
-                if (testState.kind !== 'idle') setTestState({ kind: 'idle' });
-              }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              placeholder="https://your-domain.example/api/v1"
-              placeholderTextColor={colors.mutedText}
-              style={[styles.input, { color: colors.onSurface, borderColor: colors.borderSubtle, backgroundColor: colors.background, borderRadius: radii.medium }]}
-              editable={!saving}
-            />
-            <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-              HTTPS required. Localhost/loopback URLs are not allowed. No API keys are entered here.
+        <GlassTextField
+          floatingLabel
+          label="Backend API URL"
+          value={value}
+          onChangeText={(t) => {
+            setValue(t);
+            if (error) setError(null);
+            if (testState.kind !== 'idle') setTestState({ kind: 'idle' });
+          }}
+          placeholder="https://api.example.com/api/v1"
+          error={error ?? undefined}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          returnKeyType="done"
+          onSubmitEditing={onSave}
+          editable={!saving}
+          icon={<Globe size={18} color={colors.mutedText} strokeWidth={2} />}
+        />
+
+        <Text style={[type.labelSmall, { color: colors.mutedText }]}>
+          HTTPS required. Localhost/loopback URLs are blocked in release builds. No API keys are stored here.
+        </Text>
+
+        {testState.kind !== 'idle' ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.statusBanner,
+              {
+                backgroundColor: withAlpha(
+                  testState.kind === 'success'
+                    ? colors.success
+                    : testState.kind === 'error'
+                      ? colors.error
+                      : colors.primary,
+                  0.12,
+                ),
+                borderColor: withAlpha(
+                  testState.kind === 'success'
+                    ? colors.success
+                    : testState.kind === 'error'
+                      ? colors.error
+                      : colors.primary,
+                  0.38,
+                ),
+              },
+            ]}
+          >
+            {testState.kind === 'testing' ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : testState.kind === 'success' ? (
+              <CheckCircle2 size={18} color={colors.success} strokeWidth={2.1} />
+            ) : (
+              <AlertCircle size={18} color={colors.error} strokeWidth={2.1} />
+            )}
+            <Text
+              style={[
+                type.bodySmall,
+                styles.statusText,
+                {
+                  color:
+                    testState.kind === 'success'
+                      ? colors.success
+                      : testState.kind === 'error'
+                        ? colors.error
+                        : colors.onSurface,
+                },
+              ]}
+            >
+              {testState.message}
             </Text>
-            {error ? <Text style={[type.bodySmall, { color: colors.error }]}>{error}</Text> : null}
-            {testState.kind !== 'idle' ? (
-              <View style={styles.testRow}>
-                {testState.kind === 'testing' ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-                <Text
-                  style={[
-                    type.bodySmall,
-                    {
-                      color:
-                        testState.kind === 'success'
-                          ? colors.primary
-                          : testState.kind === 'error'
-                            ? colors.error
-                            : colors.mutedText,
-                      flex: 1,
-                    },
-                  ]}
-                >
-                  {testState.message}
-                </Text>
-              </View>
-            ) : null}
           </View>
+        ) : null}
 
-          <Pressable
-            onPress={onTestConnection}
+        <View style={styles.actions}>
+          <GlassOutlinedButton
+            label={testState.kind === 'testing' ? 'Testing...' : 'Test Connection'}
+            fullWidth
             disabled={!canSubmit || testState.kind === 'testing'}
-            style={[styles.secondaryBtn, { borderColor: colors.borderSubtle, borderRadius: radii.medium, opacity: !canSubmit || testState.kind === 'testing' ? 0.7 : 1 }]}
-          >
-            <Text style={[type.labelLarge, { color: colors.onSurface }]}>
-              {testState.kind === 'testing' ? 'Testing...' : 'Test Connection'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onSave}
+            onPress={onTestConnection}
+            icon={<Server size={18} color={colors.onSurface} strokeWidth={2} />}
+          />
+          <GlassPrimaryButton
+            label="Save & Continue"
+            fullWidth
+            loading={saving}
             disabled={!canSubmit}
-            style={[styles.primaryBtn, { backgroundColor: colors.primary, borderRadius: radii.medium, opacity: !canSubmit ? 0.7 : 1 }]}
-          >
-            <Text style={[type.labelLarge, { color: colors.onPrimary }]}>{saving ? 'Saving...' : 'Save & Continue'}</Text>
-          </Pressable>
+            onPress={onSave}
+            icon={<CheckCircle2 size={18} color={colors.onPrimary} strokeWidth={2.1} />}
+          />
+          {current ? (
+            <GlassOutlinedButton
+              label="Clear Saved URL"
+              fullWidth
+              disabled={saving}
+              onPress={onClear}
+              icon={<Trash2 size={17} color={colors.mutedText} strokeWidth={2} />}
+            />
+          ) : null}
+        </View>
+      </LiquidGlassCard>
 
-          <Pressable
-            onPress={onClear}
-            disabled={saving}
-            style={[styles.secondaryBtn, { borderColor: colors.borderSubtle, borderRadius: radii.medium, opacity: saving ? 0.7 : 1 }]}
-          >
-            <Text style={[type.labelLarge, { color: colors.onSurface }]}>Clear Saved URL</Text>
-          </Pressable>
-
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderRadius: radii.large, padding: spacing.md, gap: spacing.xs }]}> 
-            <Text style={[type.labelMedium, { color: colors.onSurface }]}>Status</Text>
-            <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-              {current
-                ? `Configured: ${current}`
-                : 'No backend URL configured. Live API features remain unavailable until a valid HTTPS backend URL is saved.'}
-            </Text>
-            <Text style={[type.bodySmall, { color: colors.mutedText }]}>
-              You can save a URL now and sign in after the backend is reachable.
-            </Text>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <LiquidGlassCard padding={spacing.md} radius={radii.medium} contentStyle={styles.statusCard}>
+        <Text style={[type.labelMedium, { color: colors.onSurface }]}>Current Configuration</Text>
+        <Text style={[type.bodySmall, { color: colors.mutedText }]}>
+          {current
+            ? `Active URL: ${current}`
+            : 'No backend URL saved yet. Live API features remain unavailable until a valid HTTPS URL is configured.'}
+        </Text>
+      </LiquidGlassCard>
+    </AuthScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  flex: { flex: 1 },
-  card: { borderWidth: 1 },
-  input: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
-  primaryBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  secondaryBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
-  testRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  content: {
+    gap: spacing.md,
+  },
+  card: {
+    gap: spacing.md,
+  },
+  cardHeader: {
+    gap: spacing.xxs,
+  },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radii.small,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+  },
+  statusText: {
+    flex: 1,
+  },
+  actions: {
+    gap: spacing.sm,
+    paddingTop: spacing.xxs,
+  },
+  statusCard: {
+    gap: spacing.xxs,
+  },
 });

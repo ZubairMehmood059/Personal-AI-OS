@@ -297,7 +297,7 @@ export default function AssistantScreen() {
         </LiquidGlassCard>
       ) : null}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.messagesContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {loadingThreads || loadingMessages ? (
             <LiquidGlassCard padding={spacing.md} radius={radii.medium}>
